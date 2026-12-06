@@ -1,5 +1,6 @@
 using AutoSportManager.Web.Data;
 using AutoSportManager.Web.Data.Entities;
+using AutoSportManager.Web.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,21 +16,7 @@ public class Program
             options.UseSqlite(builder.Configuration.GetConnectionString("Default")));
 
         builder.Services
-            .AddIdentity<AppUser, IdentityRole>(options =>
-            {
-                options.Password.RequiredLength = 8;
-                options.Password.RequireDigit = false;
-                options.Password.RequireLowercase = false;
-                options.Password.RequireUppercase = false;
-                options.Password.RequireNonAlphanumeric = false;
-                options.Password.RequiredUniqueChars = 1;
-
-                options.User.AllowedUserNameCharacters =
-                    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.";
-                options.User.RequireUniqueEmail = false;
-
-                options.SignIn.RequireConfirmedAccount = false;
-            })
+            .AddIdentity<AppUser, IdentityRole>(IdentitySetup.Configure)
             .AddEntityFrameworkStores<AppDbContext>()
             .AddDefaultTokenProviders();
 
@@ -38,6 +25,13 @@ public class Program
             options.LoginPath = "/Account/Login";
             options.AccessDeniedPath = "/Account/AccessDenied";
         });
+
+        builder.Services.AddScoped<IAccountService, AccountService>();
+        builder.Services.AddScoped<IChampionshipService, ChampionshipService>();
+        builder.Services.AddScoped<IDriverService, DriverService>();
+        builder.Services.AddScoped<IStageService, StageService>();
+        builder.Services.AddScoped<IResultService, ResultService>();
+        builder.Services.AddScoped<IStandingsService, StandingsService>();
 
         builder.Services.AddControllersWithViews();
 

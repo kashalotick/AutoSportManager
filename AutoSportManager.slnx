@@ -1,3 +1,4 @@
 <Solution>
+  <Project Path="AutoSportManager.UnitTests/AutoSportManager.UnitTests.csproj" />
   <Project Path="AutoSportManager.Web/AutoSportManager.Web.csproj" />
 </Solution>
