@@ -2,7 +2,6 @@ using AutoSportManager.Web.Data.Entities;
 
 namespace AutoSportManager.Web.Domain;
 
-/// <summary>Points per stage (SRS 2.6): 25-18-15-12-10-8-6-4-2-1 for the first ten finishers.</summary>
 public static class PointsCalculator
 {
     private static readonly int[] PointsByPosition = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];

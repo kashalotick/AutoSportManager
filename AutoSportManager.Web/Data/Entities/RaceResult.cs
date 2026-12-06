@@ -7,7 +7,6 @@ public enum ResultStatus
     DQ = 2,
 }
 
-/// <summary>Result of one driver in one stage (FR-7). The pair (StageId, DriverId) is unique.</summary>
 public class RaceResult
 {
     public int Id { get; set; }

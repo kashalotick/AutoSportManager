@@ -6,7 +6,6 @@ public class Championship
 
     public string Name { get; set; } = "";
 
-    /// <summary>Upper-cased name, used to enforce case-insensitive uniqueness (FR-4).</summary>
     public string NormalizedName { get; set; } = "";
 
     public string OwnerId { get; set; } = "";

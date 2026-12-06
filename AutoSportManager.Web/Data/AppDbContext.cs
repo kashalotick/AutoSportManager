@@ -4,10 +4,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AutoSportManager.Web.Data;
 
-/// <summary>
-/// EF Core database context. Inherits Identity's tables (users, roles, user-roles, ...)
-/// and adds the domain tables. Each DbSet is one table.
-/// </summary>
 public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbContext<AppUser>(options)
 {
     public DbSet<Championship> Championships => Set<Championship>();
