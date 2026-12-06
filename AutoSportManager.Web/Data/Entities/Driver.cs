@@ -9,7 +9,7 @@ public class Driver
     public string Country { get; set; } = "";
 
     /// <summary>1–999, unique within the championship.</summary>
-    public int StartNumber { get; set; }
+    public int RaceNumber { get; set; }
 
     public int TeamId { get; set; }
     public Team? Team { get; set; }

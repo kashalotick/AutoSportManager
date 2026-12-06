@@ -239,7 +239,7 @@ namespace AutoSportManager.Web.Data.Migrations
                     FirstName = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
                     LastName = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
                     Country = table.Column<string>(type: "TEXT", maxLength: 100, nullable: false),
-                    StartNumber = table.Column<int>(type: "INTEGER", nullable: false),
+                    RaceNumber = table.Column<int>(type: "INTEGER", nullable: false),
                     TeamId = table.Column<int>(type: "INTEGER", nullable: false),
                     ChampionshipId = table.Column<int>(type: "INTEGER", nullable: false)
                 },
@@ -339,9 +339,9 @@ namespace AutoSportManager.Web.Data.Migrations
                 column: "OwnerId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_Drivers_ChampionshipId_StartNumber",
+                name: "IX_Drivers_ChampionshipId_RaceNumber",
                 table: "Drivers",
-                columns: new[] { "ChampionshipId", "StartNumber" },
+                columns: new[] { "ChampionshipId", "RaceNumber" },
                 unique: true);
 
             migrationBuilder.CreateIndex(

@@ -22,7 +22,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.Property(c => c.NormalizedName).HasMaxLength(50);
             e.HasIndex(c => c.NormalizedName).IsUnique();
             e.HasOne(c => c.Owner)
-                .WithMany(u => u.OwnedChampionships)
+                .WithMany()
                 .HasForeignKey(c => c.OwnerId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
@@ -39,7 +39,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
                 .HasForeignKey(t => t.ChampionshipId)
                 .OnDelete(DeleteBehavior.Restrict);
             e.HasOne(t => t.User)
-                .WithOne(u => u.Team)
+                .WithOne()
                 .HasForeignKey<Team>(t => t.UserId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
@@ -49,7 +49,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.Property(d => d.FirstName).HasMaxLength(100);
             e.Property(d => d.LastName).HasMaxLength(100);
             e.Property(d => d.Country).HasMaxLength(100);
-            e.HasIndex(d => new { d.ChampionshipId, d.StartNumber }).IsUnique();
+            e.HasIndex(d => new { d.ChampionshipId, d.RaceNumber }).IsUnique();
             e.HasOne(d => d.Team)
                 .WithMany(t => t.Drivers)
                 .HasForeignKey(d => d.TeamId)

@@ -135,7 +135,7 @@ namespace AutoSportManager.Web.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("StartNumber")
+                    b.Property<int>("RaceNumber")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("TeamId")
@@ -145,7 +145,7 @@ namespace AutoSportManager.Web.Data.Migrations
 
                     b.HasIndex("TeamId");
 
-                    b.HasIndex("ChampionshipId", "StartNumber")
+                    b.HasIndex("ChampionshipId", "RaceNumber")
                         .IsUnique();
 
                     b.ToTable("Drivers");
@@ -399,7 +399,7 @@ namespace AutoSportManager.Web.Data.Migrations
             modelBuilder.Entity("AutoSportManager.Web.Data.Entities.Championship", b =>
                 {
                     b.HasOne("AutoSportManager.Web.Data.Entities.AppUser", "Owner")
-                        .WithMany("OwnedChampionships")
+                        .WithMany()
                         .HasForeignKey("OwnerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
@@ -465,7 +465,7 @@ namespace AutoSportManager.Web.Data.Migrations
                         .IsRequired();
 
                     b.HasOne("AutoSportManager.Web.Data.Entities.AppUser", "User")
-                        .WithOne("Team")
+                        .WithOne()
                         .HasForeignKey("AutoSportManager.Web.Data.Entities.Team", "UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
@@ -524,13 +524,6 @@ namespace AutoSportManager.Web.Data.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-                });
-
-            modelBuilder.Entity("AutoSportManager.Web.Data.Entities.AppUser", b =>
-                {
-                    b.Navigation("OwnedChampionships");
-
-                    b.Navigation("Team");
                 });
 
             modelBuilder.Entity("AutoSportManager.Web.Data.Entities.Championship", b =>
