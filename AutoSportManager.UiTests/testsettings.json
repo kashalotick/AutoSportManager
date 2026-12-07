@@ -1,0 +1,13 @@
+{
+  "WebApp": {
+    "ProjectDir": "AutoSportManager.Web",
+    "Configuration": "Debug",
+    "TargetFramework": "net10.0",
+    "StartTimeoutSeconds": 20
+  },
+  "Browser": {
+    "Headless": false,
+    "Width": 1280,
+    "Height": 900
+  }
+}
