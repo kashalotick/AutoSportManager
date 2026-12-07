@@ -1,34 +1,50 @@
-using AutoSportManager.Web.Data;
 using AutoSportManager.Web.Data.Entities;
+using AutoSportManager.Web.Data.Repositories;
 using AutoSportManager.Web.Domain;
 
 namespace AutoSportManager.Web.Services;
 
 public interface IResultService
 {
-    /// <summary>Results of the stage with drivers, sorted by <see cref="StageResultsSorter"/>.</summary>
     Task<IReadOnlyList<RaceResult>> GetForStageAsync(int stageId);
 
     Task<ServiceResult> SaveAsync(string adminId, int stageId, IReadOnlyList<ResultEntry> entries);
 }
 
-/// <summary>FR-7.</summary>
-public class ResultService(AppDbContext db) : IResultService
+public class ResultService(
+    IStageRepository stages,
+    IDriverRepository drivers,
+    IResultRepository results) : IResultService
 {
-    public Task<IReadOnlyList<RaceResult>> GetForStageAsync(int stageId)
-    {
-        // TODO
-        throw new NotImplementedException();
-    }
+    public async Task<IReadOnlyList<RaceResult>> GetForStageAsync(int stageId) =>
+        StageResultsSorter.Sort(await results.GetByStageAsync(stageId));
 
-    public Task<ServiceResult> SaveAsync(string adminId, int stageId, IReadOnlyList<ResultEntry> entries)
+    public async Task<ServiceResult> SaveAsync(string adminId, int stageId, IReadOnlyList<ResultEntry> entries)
     {
-        // TODO:
-        //  - stage exists (NotFound); stage.Championship.OwnerId == adminId (Forbidden)
-        //  - ResultsValidator.Validate(entries, ids of the championship's drivers);
-        //    errors -> ServiceResult.Invalid, nothing changes in the database
-        //  - in one transaction: delete old results of the stage, add new ones
-        //    with Points = PointsCalculator.For(status, position)
-        throw new NotImplementedException();
+        var stage = await stages.GetByIdAsync(stageId);
+        if (stage == null)
+            return ServiceResult.NotFound();
+        if (stage.Championship?.OwnerId != adminId)
+            return ServiceResult.Forbidden();
+
+        var championshipDrivers = await drivers.GetByChampionshipAsync(stage.ChampionshipId);
+        var driverIds = championshipDrivers.Select(d => d.Id).ToHashSet();
+
+        var errors = ResultsValidator.Validate(entries, driverIds);
+        if (errors.Count > 0)
+            return ServiceResult.Invalid("", string.Join(" ", errors));
+
+        var newResults = entries.Select(e => new RaceResult
+        {
+            StageId = stageId,
+            DriverId = e.DriverId,
+            Status = e.Status,
+            Position = e.Position,
+            Points = PointsCalculator.For(e.Status, e.Position),
+            DqReason = e.Status == ResultStatus.DQ ? e.DqReason!.Trim() : null,
+        }).ToList();
+
+        await results.ReplaceForStageAsync(stageId, newResults);
+        return ServiceResult.Ok();
     }
 }

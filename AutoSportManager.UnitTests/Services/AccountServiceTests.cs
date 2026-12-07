@@ -1,79 +1,140 @@
+using AutoSportManager.Web.Data.Entities;
+using AutoSportManager.Web.Data.Repositories;
+using AutoSportManager.Web.Services;
+using Moq;
+
 namespace AutoSportManager.UnitTests.Services;
 
-// new AccountService(t.Db, t.UserManager)
 public class AccountServiceTests
 {
-    [Fact(Skip = "TODO")]
-    public async Task RegisterTeamAsync_ValidData_CreatesUserWithTeamRoleAndTeam()
+    private const int ChampionshipAId = 1;
+
+    private readonly Mock<IUserRepository> _users = new();
+    private readonly Mock<IChampionshipRepository> _championships = new();
+    private readonly Mock<ITeamRepository> _teams = new();
+    private readonly AccountService _service;
+
+    public AccountServiceTests()
     {
-        // TODO: TC-1: "Team C", "Country A", Championship A, "team_c", "Passw0rd!"
-        // check: user exists, is in role Team, team is bound to user and championship
-        await Task.CompletedTask;
+        _championships.Setup(r => r.GetByIdAsync(ChampionshipAId))
+            .ReturnsAsync(new Championship { Id = ChampionshipAId, Name = "Championship A" });
+        _service = new AccountService(_users.Object, _championships.Object, _teams.Object);
     }
 
-    [Fact(Skip = "TODO")]
-    public async Task RegisterTeamAsync_PasswordIsStoredAsHash()
+    private static TeamRegistration TeamC(string login = "team_c", string password = "Passw0rd!") =>
+        new("Team C", "Country A", ChampionshipAId, login, password);
+
+    private void VerifyNoAccountCreated() =>
+        _users.Verify(r => r.CreateTeamAccountAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Team>()), Times.Never);
+
+    [Fact]
+    public async Task RegisterTeamAsync_ValidData_CreatesAccountWithTeam()
     {
-        // TODO: NFR-2: user.PasswordHash != "Passw0rd!" and not null
-        await Task.CompletedTask;
+        var result = await _service.RegisterTeamAsync(TeamC());
+
+        Assert.True(result.Succeeded);
+        _users.Verify(r => r.CreateTeamAccountAsync("team_c", "Passw0rd!", It.Is<Team>(t =>
+            t.Name == "Team C" && t.NormalizedName == "TEAM C" &&
+            t.Country == "Country A" && t.ChampionshipId == ChampionshipAId)), Times.Once);
     }
 
-    [Theory(Skip = "TODO")]
+    [Theory]
     [InlineData("ab")]
-    [InlineData("abcdefghijabcdefghijabcdefghijk")]
+    [InlineData("abcdefghijabcdefghijabcdefghijk")] // 31
     [InlineData("team c")]
     public async Task RegisterTeamAsync_InvalidLogin_ReturnsLoginError(string login)
     {
-        // TODO: TC-2 a, b
-        await Task.CompletedTask;
+        var result = await _service.RegisterTeamAsync(TeamC(login: login));
+
+        Assert.Equal(ServiceStatus.Invalid, result.Status);
+        Assert.True(result.Errors.ContainsKey("Login"));
+        VerifyNoAccountCreated();
     }
 
-    [Fact(Skip = "TODO")]
+    [Fact]
     public async Task RegisterTeamAsync_ShortPassword_ReturnsPasswordError()
     {
-        // TODO: TC-2 c: "Passw0r"
-        await Task.CompletedTask;
+        var result = await _service.RegisterTeamAsync(TeamC(password: "Passw0r"));
+
+        Assert.Equal(ServiceStatus.Invalid, result.Status);
+        Assert.True(result.Errors.ContainsKey("Password"));
+        VerifyNoAccountCreated();
     }
 
-    [Fact(Skip = "TODO")]
-    public async Task RegisterTeamAsync_LoginTakenInOtherCase_ReturnsLoginError()
+    [Fact]
+    public async Task RegisterTeamAsync_LoginTaken_ReturnsLoginError()
     {
-        // TODO: TC-2 d: "TEAM_A"
-        await Task.CompletedTask;
+        _users.Setup(r => r.LoginExistsAsync("TEAM_A")).ReturnsAsync(true);
+
+        var result = await _service.RegisterTeamAsync(TeamC(login: "TEAM_A"));
+
+        Assert.Equal(ServiceStatus.Invalid, result.Status);
+        Assert.True(result.Errors.ContainsKey("Login"));
+        VerifyNoAccountCreated();
     }
 
-    [Fact(Skip = "TODO")]
+    [Fact]
     public async Task RegisterTeamAsync_TeamNameTakenInSameChampionship_ReturnsTeamNameError()
     {
-        // TODO: TC-2 e: "team a" in Championship A; check no user was created either
-        await Task.CompletedTask;
+        _teams.Setup(r => r.NameExistsAsync(ChampionshipAId, "TEAM A")).ReturnsAsync(true);
+
+        var result = await _service.RegisterTeamAsync(
+            new TeamRegistration("team a", "Country A", ChampionshipAId, "team_c", "Passw0rd!"));
+
+        Assert.Equal(ServiceStatus.Invalid, result.Status);
+        Assert.True(result.Errors.ContainsKey("TeamName"));
+        VerifyNoAccountCreated();
     }
 
-    [Fact(Skip = "TODO")]
-    public async Task RegisterTeamAsync_SameTeamNameInOtherChampionship_Succeeds()
+    [Fact]
+    public async Task RegisterTeamAsync_UnknownChampionship_ReturnsChampionshipError()
     {
-        // TODO: "Team A" in Championship B
-        await Task.CompletedTask;
+        var result = await _service.RegisterTeamAsync(
+            new TeamRegistration("Team C", "Country A", 999, "team_c", "Passw0rd!"));
+
+        Assert.Equal(ServiceStatus.Invalid, result.Status);
+        Assert.True(result.Errors.ContainsKey("ChampionshipId"));
+        VerifyNoAccountCreated();
     }
 
-    [Fact(Skip = "TODO")]
-    public async Task RegisterTeamAsync_UnknownChampionship_ReturnsError()
+    [Fact]
+    public async Task RegisterTeamAsync_EmptyFields_ReturnsErrorForEachField()
     {
-        // TODO
-        await Task.CompletedTask;
+        var result = await _service.RegisterTeamAsync(new TeamRegistration(" ", "", ChampionshipAId, "", ""));
+
+        Assert.Equal(ServiceStatus.Invalid, result.Status);
+        Assert.Equal(["Country", "Login", "Password", "TeamName"], result.Errors.Keys.Order());
+        VerifyNoAccountCreated();
     }
 
-    [Fact(Skip = "TODO")]
-    public async Task RegisterAdminAsync_ValidData_CreatesUserWithAdminRole()
+    [Fact]
+    public async Task RegisterAdminAsync_ValidData_CreatesAdmin()
     {
-        // TODO: TC-3: "admin3"
-        await Task.CompletedTask;
+        var result = await _service.RegisterAdminAsync(new AdminRegistration("admin3", "Passw0rd!"));
+
+        Assert.True(result.Succeeded);
+        _users.Verify(r => r.CreateAdminAsync("admin3", "Passw0rd!"), Times.Once);
     }
 
-    [Fact(Skip = "TODO")]
+    [Fact]
     public async Task RegisterAdminAsync_LoginTakenByTeam_ReturnsLoginError()
     {
-        // TODO: login unique among ALL accounts: "team_a"
-        await Task.CompletedTask;
+        _users.Setup(r => r.LoginExistsAsync("team_a")).ReturnsAsync(true);
+
+        var result = await _service.RegisterAdminAsync(new AdminRegistration("team_a", "Passw0rd!"));
+
+        Assert.Equal(ServiceStatus.Invalid, result.Status);
+        Assert.True(result.Errors.ContainsKey("Login"));
+        _users.Verify(r => r.CreateAdminAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task RegisterAdminAsync_ShortPassword_ReturnsPasswordError()
+    {
+        var result = await _service.RegisterAdminAsync(new AdminRegistration("admin3", "short"));
+
+        Assert.Equal(ServiceStatus.Invalid, result.Status);
+        Assert.True(result.Errors.ContainsKey("Password"));
+        _users.Verify(r => r.CreateAdminAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
     }
 }

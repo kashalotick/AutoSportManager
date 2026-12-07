@@ -1,135 +1,240 @@
+using AutoSportManager.UnitTests.Helpers;
+using AutoSportManager.Web.Data.Entities;
+using AutoSportManager.Web.Data.Repositories;
+using AutoSportManager.Web.Services;
+using Moq;
+
 namespace AutoSportManager.UnitTests.Services;
 
-// Seeded data: team_a has drivers A(1), B(2), F(6); team_b has C(3), D(4), E(5); A has results, F has none.
 public class DriverServiceTests
 {
-    [Fact(Skip = "TODO")]
-    public async Task CreateAsync_ValidData_AddsDriverToUsersTeam()
+    private readonly TestPlanData _data = new();
+    private readonly Mock<IDriverRepository> _drivers = new();
+    private readonly Mock<ITeamRepository> _teams = new();
+    private readonly DriverService _service;
+
+    public DriverServiceTests()
     {
-        // TODO: TC-7: "Name G", "Surname G", "Country A", 77 by team_a
-        await Task.CompletedTask;
+        _teams.Setup(r => r.GetByUserAsync(TestPlanData.TeamAUserId)).ReturnsAsync(_data.TeamA);
+        _teams.Setup(r => r.GetByUserAsync(TestPlanData.TeamBUserId)).ReturnsAsync(_data.TeamB);
+        foreach (var driver in _data.Drivers)
+            _drivers.Setup(r => r.GetByIdAsync(driver.Id)).ReturnsAsync(driver);
+        _drivers.Setup(r => r.GetByChampionshipAsync(_data.ChampionshipA.Id)).ReturnsAsync(_data.Drivers);
+
+        _service = new DriverService(_drivers.Object, _teams.Object);
     }
 
-    [Theory(Skip = "TODO")]
+    private static DriverInput DriverG(int raceNumber = 77) => new("Name G", "Surname G", "Country A", raceNumber);
+
+
+    [Fact]
+    public async Task CreateAsync_ValidData_AddsDriverToUsersTeam()
+    {
+        var result = await _service.CreateAsync(TestPlanData.TeamAUserId, DriverG());
+
+        Assert.True(result.Succeeded);
+        _drivers.Verify(r => r.AddAsync(It.Is<Driver>(d =>
+            d.FirstName == "Name G" && d.LastName == "Surname G" && d.RaceNumber == 77 &&
+            d.TeamId == _data.TeamA.Id && d.ChampionshipId == _data.ChampionshipA.Id)), Times.Once);
+    }
+
+    [Theory]
     [InlineData(1)]
     [InlineData(999)]
     public async Task CreateAsync_RaceNumberOnBoundary_Succeeds(int number)
     {
-        // TODO: careful: 1 is taken by driver A in Championship A -> use a team in Championship B, or pick another test
-        await Task.CompletedTask;
+        var result = await _service.CreateAsync(TestPlanData.TeamAUserId, DriverG(number));
+
+        Assert.True(result.Succeeded);
     }
 
-    [Theory(Skip = "TODO")]
+    [Theory]
     [InlineData(0)]
     [InlineData(1000)]
     public async Task CreateAsync_RaceNumberOutOfRange_ReturnsRaceNumberError(int number)
     {
-        // TODO: TC-8 a, b
-        await Task.CompletedTask;
+        var result = await _service.CreateAsync(TestPlanData.TeamAUserId, DriverG(number));
+
+        Assert.Equal(ServiceStatus.Invalid, result.Status);
+        Assert.True(result.Errors.ContainsKey("RaceNumber"));
+        _drivers.Verify(r => r.AddAsync(It.IsAny<Driver>()), Times.Never);
     }
 
-    [Fact(Skip = "TODO")]
-    public async Task CreateAsync_RaceNumberTakenByOtherTeamInChampionship_ReturnsRaceNumberError()
+    [Fact]
+    public async Task CreateAsync_RaceNumberTakenInChampionship_ReturnsRaceNumberError()
     {
-        // TODO: TC-8 c: number 5 (driver E of Team B)
-        await Task.CompletedTask;
+        _drivers.Setup(r => r.RaceNumberExistsAsync(_data.ChampionshipA.Id, 5, null)).ReturnsAsync(true);
+
+        var result = await _service.CreateAsync(TestPlanData.TeamAUserId, DriverG(5));
+
+        Assert.Equal(ServiceStatus.Invalid, result.Status);
+        Assert.True(result.Errors.ContainsKey("RaceNumber"));
+        _drivers.Verify(r => r.AddAsync(It.IsAny<Driver>()), Times.Never);
     }
 
-    [Fact(Skip = "TODO")]
-    public async Task CreateAsync_MissingFirstName_ReturnsError()
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task CreateAsync_MissingFirstName_ReturnsFirstNameError(string firstName)
     {
-        // TODO
-        await Task.CompletedTask;
+        var result = await _service.CreateAsync(TestPlanData.TeamAUserId, DriverG() with { FirstName = firstName });
+
+        Assert.Equal(ServiceStatus.Invalid, result.Status);
+        Assert.True(result.Errors.ContainsKey("FirstName"));
+        _drivers.Verify(r => r.AddAsync(It.IsAny<Driver>()), Times.Never);
     }
 
-    [Fact(Skip = "TODO")]
+    [Fact]
     public async Task CreateAsync_UserWithoutTeam_ReturnsForbidden()
     {
-        // TODO: admin1 tries to add a driver
-        await Task.CompletedTask;
+        var result = await _service.CreateAsync(TestPlanData.Admin1Id, DriverG());
+
+        Assert.Equal(ServiceStatus.Forbidden, result.Status);
+        _drivers.Verify(r => r.AddAsync(It.IsAny<Driver>()), Times.Never);
     }
 
-    [Fact(Skip = "TODO")]
+
+    [Fact]
     public async Task UpdateAsync_OwnDriver_ChangesData()
     {
-        // TODO: TC-7: number 77 -> 999
-        await Task.CompletedTask;
+        var result = await _service.UpdateAsync(TestPlanData.TeamAUserId, _data.B.Id,
+            new DriverInput("Name B", "Surname B", "Country A", 999));
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(999, _data.B.RaceNumber);
+        _drivers.Verify(r => r.UpdateAsync(_data.B), Times.Once);
     }
 
-    [Fact(Skip = "TODO")]
-    public async Task UpdateAsync_KeepOwnRaceNumber_Succeeds()
+    [Fact]
+    public async Task UpdateAsync_KeepOwnRaceNumber_DriverItselfIsNotAConflict()
     {
-        // TODO: changing only the name must not fail with "number taken" by itself
-        await Task.CompletedTask;
+        var result = await _service.UpdateAsync(TestPlanData.TeamAUserId, _data.B.Id,
+            new DriverInput("New name", "Surname B", "Country A", 2));
+
+        Assert.True(result.Succeeded);
+        _drivers.Verify(r => r.RaceNumberExistsAsync(_data.ChampionshipA.Id, 2, _data.B.Id), Times.Once);
     }
 
-    [Fact(Skip = "TODO")]
+    [Fact]
     public async Task UpdateAsync_DriverOfOtherTeam_ReturnsForbiddenAndDoesNotChange()
     {
-        // TODO: TC-9: team_a edits driver C
-        await Task.CompletedTask;
+        var result = await _service.UpdateAsync(TestPlanData.TeamAUserId, _data.C.Id, DriverG());
+
+        Assert.Equal(ServiceStatus.Forbidden, result.Status);
+        Assert.Equal("Name C", _data.C.FirstName);
+        _drivers.Verify(r => r.UpdateAsync(It.IsAny<Driver>()), Times.Never);
     }
 
-    [Fact(Skip = "TODO")]
+    [Fact]
     public async Task UpdateAsync_UnknownDriver_ReturnsNotFound()
     {
-        // TODO
-        await Task.CompletedTask;
+        var result = await _service.UpdateAsync(TestPlanData.TeamAUserId, 999, DriverG());
+
+        Assert.Equal(ServiceStatus.NotFound, result.Status);
     }
 
-    [Fact(Skip = "TODO")]
+    [Fact]
+    public async Task UpdateAsync_InvalidRaceNumber_ReturnsErrorAndDoesNotChange()
+    {
+        var result = await _service.UpdateAsync(TestPlanData.TeamAUserId, _data.B.Id, DriverG(0));
+
+        Assert.Equal(ServiceStatus.Invalid, result.Status);
+        Assert.Equal(2, _data.B.RaceNumber);
+        _drivers.Verify(r => r.UpdateAsync(It.IsAny<Driver>()), Times.Never);
+    }
+
+
+    [Fact]
     public async Task DeleteAsync_DriverWithoutResults_Deletes()
     {
-        // TODO: driver F
-        await Task.CompletedTask;
+        _drivers.Setup(r => r.HasResultsAsync(_data.F.Id)).ReturnsAsync(false);
+
+        var result = await _service.DeleteAsync(TestPlanData.TeamAUserId, _data.F.Id);
+
+        Assert.True(result.Succeeded);
+        _drivers.Verify(r => r.DeleteAsync(_data.F), Times.Once);
     }
 
-    [Fact(Skip = "TODO")]
+    [Fact]
     public async Task DeleteAsync_DriverWithResults_ReturnsErrorAndKeepsDriver()
     {
-        // TODO: TC-8 d: driver A
-        await Task.CompletedTask;
+        // TC-8 d: driver A has results
+        _drivers.Setup(r => r.HasResultsAsync(_data.A.Id)).ReturnsAsync(true);
+
+        var result = await _service.DeleteAsync(TestPlanData.TeamAUserId, _data.A.Id);
+
+        Assert.Equal(ServiceStatus.Invalid, result.Status);
+        _drivers.Verify(r => r.DeleteAsync(It.IsAny<Driver>()), Times.Never);
     }
 
-    [Fact(Skip = "TODO")]
+    [Fact]
     public async Task DeleteAsync_DriverOfOtherTeam_ReturnsForbidden()
     {
-        // TODO
-        await Task.CompletedTask;
+        var result = await _service.DeleteAsync(TestPlanData.TeamBUserId, _data.F.Id);
+
+        Assert.Equal(ServiceStatus.Forbidden, result.Status);
+        _drivers.Verify(r => r.DeleteAsync(It.IsAny<Driver>()), Times.Never);
     }
 
-    [Fact(Skip = "TODO")]
+    [Fact]
+    public async Task DeleteAsync_UnknownDriver_ReturnsNotFound()
+    {
+        var result = await _service.DeleteAsync(TestPlanData.TeamAUserId, 999);
+
+        Assert.Equal(ServiceStatus.NotFound, result.Status);
+    }
+
+
+    [Fact]
     public async Task SearchAsync_PartOfSurnameInOtherCase_FindsDriver()
     {
-        // TODO: TC-13 a: "SURNAME C" -> Name C Surname C
-        await Task.CompletedTask;
+        var found = await _service.SearchAsync(_data.ChampionshipA.Id, "SURNAME C", null);
+
+        Assert.Equal([_data.C], found);
     }
 
-    [Fact(Skip = "TODO")]
+    [Fact]
+    public async Task SearchAsync_FullNameInOtherCase_FindsDriver()
+    {
+        var found = await _service.SearchAsync(_data.ChampionshipA.Id, "name d surname d", null);
+
+        Assert.Equal([_data.D], found);
+    }
+
+    [Fact]
     public async Task SearchAsync_FilterByTeam_ReturnsOnlyTeamDrivers()
     {
-        // TODO: TC-13 b: Team A -> A, B, F
-        await Task.CompletedTask;
+        // TC-13 b
+        var found = await _service.SearchAsync(_data.ChampionshipA.Id, null, _data.TeamA.Id);
+
+        Assert.Equal([_data.A, _data.B, _data.F], found);
     }
 
-    [Fact(Skip = "TODO")]
+    [Fact]
     public async Task SearchAsync_QueryAndTeamTogether_AppliesBoth()
     {
-        // TODO: "name c" + Team A -> nothing
-        await Task.CompletedTask;
+        // C is in Team B, so nothing is found in Team A
+        var found = await _service.SearchAsync(_data.ChampionshipA.Id, "name c", _data.TeamA.Id);
+
+        Assert.Empty(found);
     }
 
-    [Fact(Skip = "TODO")]
+    [Fact]
     public async Task SearchAsync_NoMatches_ReturnsEmpty()
     {
-        // TODO: TC-13 c: "zzz"
-        await Task.CompletedTask;
+        var found = await _service.SearchAsync(_data.ChampionshipA.Id, "0", null);
+
+        Assert.Empty(found);
     }
 
-    [Fact(Skip = "TODO")]
-    public async Task SearchAsync_EmptyConditions_ReturnsAllDriversOfChampionship()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task SearchAsync_EmptyConditions_ReturnsAllDriversOfChampionship(string? query)
     {
-        // TODO: 6 drivers
-        await Task.CompletedTask;
+        var found = await _service.SearchAsync(_data.ChampionshipA.Id, query, null);
+
+        Assert.Equal(6, found.Count);
     }
 }

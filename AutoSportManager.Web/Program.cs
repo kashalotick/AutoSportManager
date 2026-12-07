@@ -1,5 +1,6 @@
 using AutoSportManager.Web.Data;
 using AutoSportManager.Web.Data.Entities;
+using AutoSportManager.Web.Data.Repositories;
 using AutoSportManager.Web.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -25,6 +26,13 @@ public class Program
             options.LoginPath = "/Account/Login";
             options.AccessDeniedPath = "/Account/AccessDenied";
         });
+
+        builder.Services.AddScoped<IChampionshipRepository, ChampionshipRepository>();
+        builder.Services.AddScoped<ITeamRepository, TeamRepository>();
+        builder.Services.AddScoped<IDriverRepository, DriverRepository>();
+        builder.Services.AddScoped<IStageRepository, StageRepository>();
+        builder.Services.AddScoped<IResultRepository, ResultRepository>();
+        builder.Services.AddScoped<IUserRepository, UserRepository>();
 
         builder.Services.AddScoped<IAccountService, AccountService>();
         builder.Services.AddScoped<IChampionshipService, ChampionshipService>();

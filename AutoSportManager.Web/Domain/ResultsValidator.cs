@@ -2,108 +2,53 @@ using AutoSportManager.Web.Data.Entities;
 
 namespace AutoSportManager.Web.Domain;
 
-/// <summary>FR-7: checks a whole set of stage results before saving.</summary>
 public static class ResultsValidator
 {
     public const int MaxDqReasonLength = 200;
 
-    /// <param name="entries">Rows submitted for the stage.</param>
-    /// <param name="championshipDriverIds">Ids of all drivers of the stage's championship.</param>
-    /// <returns>Error messages; empty list means the results are valid.</returns>
+    public const string UnknownDriver = "Some drivers do not belong to this championship.";
+    public const string DuplicateDriver = "A driver can appear in the results only once.";
+    public const string MissingPosition = "A finished driver must have a position.";
+    public const string UnexpectedPosition = "DNF and DQ drivers must not have a position.";
+    public const string BadPositions = "Positions of finished drivers must be 1, 2, 3… without gaps or duplicates.";
+    public const string MissingDqReason = "A disqualified driver must have a reason.";
+    public const string LongDqReason = "The disqualification reason must be at most 200 characters.";
+    public const string UnexpectedDqReason = "Only a disqualified driver can have a reason.";
+
     public static IReadOnlyList<string> Validate(
         IReadOnlyCollection<ResultEntry> entries,
         IReadOnlySet<int> championshipDriverIds)
     {
-        
-        var driverDup = new HashSet<int>();
-        var finishedPosition = new HashSet<int>();
-        foreach (var entry in entries)
-        {
-            var isInChampionship = championshipDriverIds.Contains(entry.DriverId);
-            var hasDup = driverDup.Contains(entry.DriverId);
-            var isValidByStatus = entry.Status switch
-            {
-                ResultStatus.DQ => ValidateDq(entry),
-                ResultStatus.DNF => ValidateDnf(entry),
-                ResultStatus.Finished => ValidateFinished(entry),
-                _ => throw new ArgumentOutOfRangeException(
-                    nameof(entry.Status), entry.Status, "Invalid status."
-                )
-            };
-            var isFinishPositionValid = true;
-            if (entry.Position != null)
-            {
-                var finishedPositionDup = finishedPosition.Contains((int)entry.Position);
-                if (finishedPositionDup)
-                {
-                    isFinishPositionValid = false;
-                }
-                else
-                {
-                    finishedPosition.Add((int)entry.Position);
-                }
-            }
-            var isValid = isInChampionship && !hasDup && isValidByStatus && isFinishPositionValid;
-            if (isValid)
-            {
-                driverDup.Add(entry.DriverId);
-            }
-            else
-            {
-                return new[] { "invalid" };
-            }
+        var errors = new List<string>();
+        var finished = entries.Where(e => e.Status == ResultStatus.Finished).ToList();
+        var notFinished = entries.Where(e => e.Status != ResultStatus.Finished).ToList();
+        var dq = entries.Where(e => e.Status == ResultStatus.DQ).ToList();
 
-        }
-        // TODO, one message per broken rule:
-        //  - every DriverId is in championshipDriverIds
-        //  - every driver appears at most once
-        //  - Finished: Position is required
-        //  - DNF / DQ: Position must be null
-        //  - positions of Finished drivers are exactly 1..K (K = number of Finished), no gaps, no duplicates
-        //  - DQ: DqReason is required (not blank) and at most 200 chars
-        //  - Finished / DNF: DqReason must be empty
-        throw new NotImplementedException();
-    }
+        if (entries.Any(e => !championshipDriverIds.Contains(e.DriverId)))
+            errors.Add(UnknownDriver);
 
-    private static bool ValidateFinished(ResultEntry entry)
-    {
-        if (entry.Status != ResultStatus.Finished)
-            return false;
-        if (entry.DqReason != null)
-            return false;
-        if (entry.Position == null || entry.Position < 1)
-            return false;
-        
-        
-        return true;
-    }
+        if (entries.GroupBy(e => e.DriverId).Any(g => g.Count() > 1))
+            errors.Add(DuplicateDriver);
 
-    private static bool ValidateDnf(ResultEntry entry)
-    {
-        if (entry.Status != ResultStatus.DNF)
-            return false;
-        if (entry.DqReason != null)
-            return false;
-        if (entry.Position != null)
-            return false;
-        
-        return true;
-    }
+        if (finished.Any(e => e.Position is null))
+            errors.Add(MissingPosition);
 
-    private static bool ValidateDq(ResultEntry entry)
-    {
-        if (entry.Status != ResultStatus.DQ)
-            return false;
-        if (entry.DqReason == null)
-            return false;
-        if (string.IsNullOrWhiteSpace(entry.DqReason))
-            return false;
-        if (entry.DqReason.Length > MaxDqReasonLength)
-            return false;
-        if (entry.Position != null)
-            return false;
-        
-        return true;
+        if (notFinished.Any(e => e.Position is not null))
+            errors.Add(UnexpectedPosition);
+
+        var positions = finished.Where(e => e.Position is not null).Select(e => e.Position!.Value).Order();
+        if (!positions.SequenceEqual(Enumerable.Range(1, positions.Count())))
+            errors.Add(BadPositions);
+
+        if (dq.Any(e => string.IsNullOrWhiteSpace(e.DqReason)))
+            errors.Add(MissingDqReason);
+
+        if (dq.Any(e => e.DqReason?.Trim().Length > MaxDqReasonLength))
+            errors.Add(LongDqReason);
+
+        if (entries.Any(e => e.Status != ResultStatus.DQ && !string.IsNullOrWhiteSpace(e.DqReason)))
+            errors.Add(UnexpectedDqReason);
+
+        return errors;
     }
-    
 }

@@ -2,17 +2,10 @@ using AutoSportManager.Web.Data.Entities;
 
 namespace AutoSportManager.Web.Domain;
 
-/// <summary>One row of a standings table: place, participant, points, wins.</summary>
 public record StandingRow(int Place, string Name, int Points, int Wins);
 
-/// <summary>
-/// FR-8. Points = sum of RaceResult.Points; a win = Finished with Position 1.
-/// Sort by points desc, then wins desc. Participants without results have 0.
-/// Place = index in the sorted list + 1.
-/// </summary>
 public static class StandingsCalculator
 {
-    /// <param name="drivers">Drivers of one championship with <see cref="Driver.Results"/> loaded.</param>
     public static IReadOnlyList<StandingRow> ForDrivers(IEnumerable<Driver> drivers)
     {
         var rows = new List<StandingRow>();
@@ -26,13 +19,13 @@ public static class StandingsCalculator
 
         rows = rows.OrderByDescending(r => r.Points)
             .ThenByDescending(r => r.Wins)
+            .ThenBy(r => r.Name)
             .Select((r, i) => r with { Place = i + 1 })
             .ToList();
         return rows;
     }
 
 
-    /// <param name="teams">Teams of one championship with Drivers and their Results loaded.</param>
     public static IReadOnlyList<StandingRow> ForTeams(IEnumerable<Team> teams)
     {
         var rows = new List<StandingRow>();
@@ -47,6 +40,7 @@ public static class StandingsCalculator
 
         rows = rows.OrderByDescending(r => r.Points)
             .ThenByDescending(r => r.Wins)
+            .ThenBy(r => r.Name)
             .Select((r, i) => r with { Place = i + 1 })
             .ToList();
 

@@ -1,6 +1,6 @@
-using AutoSportManager.Web.Data;
 using AutoSportManager.Web.Data.Entities;
-using Microsoft.AspNetCore.Identity;
+using AutoSportManager.Web.Data.Repositories;
+using AutoSportManager.Web.Domain;
 
 namespace AutoSportManager.Web.Services;
 
@@ -10,25 +10,66 @@ public interface IAccountService
     Task<ServiceResult> RegisterAdminAsync(AdminRegistration input);
 }
 
-public class AccountService(AppDbContext db, UserManager<AppUser> userManager) : IAccountService
+public class AccountService(
+    IUserRepository users,
+    IChampionshipRepository championships,
+    ITeamRepository teams) : IAccountService
 {
-    public Task<ServiceResult> RegisterTeamAsync(TeamRegistration input)
+    public async Task<ServiceResult> RegisterTeamAsync(TeamRegistration input)
     {
-        // TODO:
-        //  - required fields (TeamName, Country)
-        //  - championship exists
-        //  - LoginRules.IsValidLogin / IsValidPassword          -> errors on "Login" / "Password"
-        //  - login unique, case-insensitive: userManager.FindByNameAsync(login) != null -> "Login"
-        //  - team name unique within the championship (NameNormalizer)                  -> "TeamName"
-        //  - create user (userManager.CreateAsync(user, password)), add role Roles.Team,
-        //    create Team bound to the user and championship.
-        //    User + team should be saved together: db.Database.BeginTransactionAsync()
-        throw new NotImplementedException();
+        var errors = new Dictionary<string, string>();
+        var teamName = input.TeamName?.Trim() ?? "";
+        var country = input.Country?.Trim() ?? "";
+
+        if (teamName.Length == 0)
+            errors["TeamName"] = "Team name is required.";
+        if (country.Length == 0)
+            errors["Country"] = "Country is required.";
+
+        var championship = await championships.GetByIdAsync(input.ChampionshipId);
+        if (championship == null)
+            errors["ChampionshipId"] = "Championship not found.";
+        else if (teamName.Length > 0 &&
+                 await teams.NameExistsAsync(championship.Id, NameNormalizer.Normalize(teamName)))
+            errors["TeamName"] = "A team with this name already exists in the championship.";
+
+        await CheckLoginAndPasswordAsync(input.Login, input.Password, errors);
+
+        if (errors.Count > 0)
+            return ServiceResult.Invalid(errors);
+
+        var team = new Team
+        {
+            Name = teamName,
+            NormalizedName = NameNormalizer.Normalize(teamName),
+            Country = country,
+            ChampionshipId = championship!.Id,
+        };
+        await users.CreateTeamAccountAsync(input.Login, input.Password, team);
+        return ServiceResult.Ok();
     }
 
-    public Task<ServiceResult> RegisterAdminAsync(AdminRegistration input)
+    public async Task<ServiceResult> RegisterAdminAsync(AdminRegistration input)
     {
-        // TODO: login format + uniqueness, password length, create user with role Roles.Admin
-        throw new NotImplementedException();
+        var errors = new Dictionary<string, string>();
+        await CheckLoginAndPasswordAsync(input.Login, input.Password, errors);
+
+        if (errors.Count > 0)
+            return ServiceResult.Invalid(errors);
+
+        await users.CreateAdminAsync(input.Login, input.Password);
+        return ServiceResult.Ok();
+    }
+
+    private async Task CheckLoginAndPasswordAsync(string? login, string? password, Dictionary<string, string> errors)
+    {
+        if (!LoginRules.IsValidLogin(login))
+            errors["Login"] = $"Login must be {LoginRules.MinLength}–{LoginRules.MaxLength} characters: " +
+                              "Latin letters, digits, \"_\", \"-\", \".\".";
+        else if (await users.LoginExistsAsync(login!))
+            errors["Login"] = "This login is already taken.";
+
+        if (!LoginRules.IsValidPassword(password))
+            errors["Password"] = $"Password must be at least {LoginRules.MinPasswordLength} characters.";
     }
 }

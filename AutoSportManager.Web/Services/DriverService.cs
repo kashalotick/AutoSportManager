@@ -1,6 +1,5 @@
-using AutoSportManager.Web.Data;
 using AutoSportManager.Web.Data.Entities;
-using Microsoft.EntityFrameworkCore;
+using AutoSportManager.Web.Data.Repositories;
 
 namespace AutoSportManager.Web.Services;
 
@@ -10,7 +9,6 @@ public interface IDriverService
 
     Task<Driver?> GetAsync(int id);
 
-    /// <summary>FR-10: search by part of first/last name (case-insensitive) and/or filter by team.</summary>
     Task<List<Driver>> SearchAsync(int championshipId, string? query, int? teamId);
 
     Task<ServiceResult> CreateAsync(string userId, DriverInput input);
@@ -18,55 +16,104 @@ public interface IDriverService
     Task<ServiceResult> DeleteAsync(string userId, int driverId);
 }
 
-public class DriverService(AppDbContext db) : IDriverService
+public class DriverService(IDriverRepository drivers, ITeamRepository teams) : IDriverService
 {
     public const int MinRaceNumber = 1;
     public const int MaxRaceNumber = 999;
 
-    public Task<Team?> GetTeamOfUserAsync(string userId)
+    public Task<Team?> GetTeamOfUserAsync(string userId) => teams.GetByUserAsync(userId);
+
+    public Task<Driver?> GetAsync(int id) => drivers.GetByIdAsync(id);
+
+    public async Task<List<Driver>> SearchAsync(int championshipId, string? query, int? teamId)
     {
-        return db.Teams.Include(t => t.Championship).FirstOrDefaultAsync(t => t.UserId == userId);
+        IEnumerable<Driver> result = await drivers.GetByChampionshipAsync(championshipId);
+
+        if (teamId.HasValue)
+            result = result.Where(d => d.TeamId == teamId.Value);
+
+        var text = query?.Trim();
+        if (!string.IsNullOrEmpty(text))
+            result = result.Where(d =>
+                d.FirstName.Contains(text, StringComparison.OrdinalIgnoreCase) ||
+                d.LastName.Contains(text, StringComparison.OrdinalIgnoreCase) ||
+                d.FullName.Contains(text, StringComparison.OrdinalIgnoreCase));
+
+        return result.ToList();
     }
 
-    public Task<Driver?> GetAsync(int id)
+    public async Task<ServiceResult> CreateAsync(string userId, DriverInput input)
     {
-        return db.Drivers.Include(d => d.Team).ThenInclude(t => t.Championship).FirstOrDefaultAsync(d => d.Id == id);
+        var team = await teams.GetByUserAsync(userId);
+        if (team == null)
+            return ServiceResult.Forbidden();
+
+        var errors = await ValidateAsync(input, team.ChampionshipId, exceptDriverId: null);
+        if (errors.Count > 0)
+            return ServiceResult.Invalid(errors);
+
+        var driver = new Driver { TeamId = team.Id, ChampionshipId = team.ChampionshipId };
+        Apply(input, driver);
+        await drivers.AddAsync(driver);
+        return ServiceResult.Ok();
     }
 
-    public Task<List<Driver>> SearchAsync(int championshipId, string? query, int? teamId)
+    public async Task<ServiceResult> UpdateAsync(string userId, int driverId, DriverInput input)
     {
-        var res = db.Drivers.Where(d => d.ChampionshipId == championshipId).Where(d => d.TeamId == teamId);
-        if (query != null)
-        {
-            res = res.Where(d =>
-                EF.Functions.Like(d.FirstName.ToUpper(), $"%{query.ToUpper()}%") ||
-                EF.Functions.Like(d.LastName.ToUpper(), $"%{query.ToUpper()}%"));
-        }
+        var driver = await drivers.GetByIdAsync(driverId);
+        if (driver == null)
+            return ServiceResult.NotFound();
+        if (driver.Team?.UserId != userId)
+            return ServiceResult.Forbidden();
 
-        return res.ToListAsync();
+        var errors = await ValidateAsync(input, driver.ChampionshipId, exceptDriverId: driver.Id);
+        if (errors.Count > 0)
+            return ServiceResult.Invalid(errors);
+
+        Apply(input, driver);
+        await drivers.UpdateAsync(driver);
+        return ServiceResult.Ok();
     }
 
-    public Task<ServiceResult> CreateAsync(string userId, DriverInput input)
+    public async Task<ServiceResult> DeleteAsync(string userId, int driverId)
     {
-        // TODO:
-        //  - the user has a team (else Forbidden)
-        //  - required FirstName, LastName, Country
-        //  - RaceNumber in 1..999                                   -> "RaceNumber"
-        //  - RaceNumber unique within the team's championship        -> "RaceNumber"
-        //  - set TeamId and ChampionshipId from the team, save
-        throw new NotImplementedException();
+        var driver = await drivers.GetByIdAsync(driverId);
+        if (driver == null)
+            return ServiceResult.NotFound();
+        if (driver.Team?.UserId != userId)
+            return ServiceResult.Forbidden();
+
+        if (await drivers.HasResultsAsync(driver.Id))
+            return ServiceResult.Invalid("", "The driver has stage results and cannot be deleted.");
+
+        await drivers.DeleteAsync(driver);
+        return ServiceResult.Ok();
     }
 
-    public Task<ServiceResult> UpdateAsync(string userId, int driverId, DriverInput input)
+    private async Task<Dictionary<string, string>> ValidateAsync(DriverInput input, int championshipId, int? exceptDriverId)
     {
-        // TODO: NotFound if no driver; Forbidden if driver.Team.UserId != userId;
-        // same validation as Create (the driver's own number is not a conflict)
-        throw new NotImplementedException();
+        var errors = new Dictionary<string, string>();
+
+        if (string.IsNullOrWhiteSpace(input.FirstName))
+            errors["FirstName"] = "First name is required.";
+        if (string.IsNullOrWhiteSpace(input.LastName))
+            errors["LastName"] = "Last name is required.";
+        if (string.IsNullOrWhiteSpace(input.Country))
+            errors["Country"] = "Country is required.";
+
+        if (input.RaceNumber is < MinRaceNumber or > MaxRaceNumber)
+            errors["RaceNumber"] = $"Race number must be {MinRaceNumber}–{MaxRaceNumber}.";
+        else if (await drivers.RaceNumberExistsAsync(championshipId, input.RaceNumber, exceptDriverId))
+            errors["RaceNumber"] = "This race number is already taken in the championship.";
+
+        return errors;
     }
 
-    public Task<ServiceResult> DeleteAsync(string userId, int driverId)
+    private static void Apply(DriverInput input, Driver driver)
     {
-        // TODO: NotFound / Forbidden as above; driver with results -> Invalid("", "...")
-        throw new NotImplementedException();
+        driver.FirstName = input.FirstName.Trim();
+        driver.LastName = input.LastName.Trim();
+        driver.Country = input.Country.Trim();
+        driver.RaceNumber = input.RaceNumber;
     }
 }

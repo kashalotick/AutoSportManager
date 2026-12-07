@@ -1,5 +1,6 @@
-using AutoSportManager.Web.Data;
 using AutoSportManager.Web.Data.Entities;
+using AutoSportManager.Web.Data.Repositories;
+using AutoSportManager.Web.Domain;
 
 namespace AutoSportManager.Web.Services;
 
@@ -12,38 +13,90 @@ public interface IStageService
     Task<ServiceResult> DeleteAsync(string adminId, int stageId);
 }
 
-/// <summary>FR-6. adminId is the current "Admin" account.</summary>
-public class StageService(AppDbContext db) : IStageService
+public class StageService(IStageRepository stages, IChampionshipRepository championships) : IStageService
 {
     public const int MinDuration = 10;
     public const int MaxDuration = 1440;
 
-    public Task<Stage?> GetAsync(int id)
+    public Task<Stage?> GetAsync(int id) => stages.GetByIdAsync(id);
+
+    public async Task<ServiceResult> CreateAsync(string adminId, int championshipId, StageInput input)
     {
-        // TODO
-        throw new NotImplementedException();
+        var championship = await championships.GetByIdAsync(championshipId);
+        if (championship == null)
+            return ServiceResult.NotFound();
+        if (championship.OwnerId != adminId)
+            return ServiceResult.Forbidden();
+
+        var errors = await ValidateAsync(input, championshipId, exceptStageId: null);
+        if (errors.Count > 0)
+            return ServiceResult.Invalid(errors);
+
+        var stage = new Stage { ChampionshipId = championshipId };
+        Apply(input, stage);
+        await stages.AddAsync(stage);
+        return ServiceResult.Ok();
     }
 
-    public Task<ServiceResult> CreateAsync(string adminId, int championshipId, StageInput input)
+    public async Task<ServiceResult> UpdateAsync(string adminId, int stageId, StageInput input)
     {
-        // TODO:
-        //  - championship exists (NotFound) and championship.OwnerId == adminId (Forbidden)
-        //  - required Name, Track
-        //  - DurationMinutes in 10..1440                                  -> "DurationMinutes"
-        //  - name unique within the championship (NameNormalizer)          -> "Name"
-        //  - no other stage of the championship on the same Date          -> "Date"
-        throw new NotImplementedException();
+        var stage = await stages.GetByIdAsync(stageId);
+        if (stage == null)
+            return ServiceResult.NotFound();
+        if (stage.Championship?.OwnerId != adminId)
+            return ServiceResult.Forbidden();
+
+        var errors = await ValidateAsync(input, stage.ChampionshipId, exceptStageId: stage.Id);
+        if (errors.Count > 0)
+            return ServiceResult.Invalid(errors);
+
+        Apply(input, stage);
+        await stages.UpdateAsync(stage);
+        return ServiceResult.Ok();
     }
 
-    public Task<ServiceResult> UpdateAsync(string adminId, int stageId, StageInput input)
+    public async Task<ServiceResult> DeleteAsync(string adminId, int stageId)
     {
-        // TODO: same as Create; the stage itself is not a conflict for name/date
-        throw new NotImplementedException();
+        var stage = await stages.GetByIdAsync(stageId);
+        if (stage == null)
+            return ServiceResult.NotFound();
+        if (stage.Championship?.OwnerId != adminId)
+            return ServiceResult.Forbidden();
+
+        if (await stages.HasResultsAsync(stage.Id))
+            return ServiceResult.Invalid("", "The stage has results and cannot be deleted.");
+
+        await stages.DeleteAsync(stage);
+        return ServiceResult.Ok();
     }
 
-    public Task<ServiceResult> DeleteAsync(string adminId, int stageId)
+    private async Task<Dictionary<string, string>> ValidateAsync(StageInput input, int championshipId, int? exceptStageId)
     {
-        // TODO: NotFound / Forbidden; stage with results -> Invalid("", "...")
-        throw new NotImplementedException();
+        var errors = new Dictionary<string, string>();
+
+        if (string.IsNullOrWhiteSpace(input.Name))
+            errors["Name"] = "Name is required.";
+        else if (await stages.NameExistsAsync(championshipId, NameNormalizer.Normalize(input.Name), exceptStageId))
+            errors["Name"] = "A stage with this name already exists in the championship.";
+
+        if (string.IsNullOrWhiteSpace(input.Track))
+            errors["Track"] = "Track is required.";
+
+        if (input.DurationMinutes is < MinDuration or > MaxDuration)
+            errors["DurationMinutes"] = $"Duration must be {MinDuration}–{MaxDuration} minutes.";
+
+        if (await stages.DateExistsAsync(championshipId, input.Date, exceptStageId))
+            errors["Date"] = "The championship already has a stage on this date.";
+
+        return errors;
+    }
+
+    private static void Apply(StageInput input, Stage stage)
+    {
+        stage.Name = input.Name.Trim();
+        stage.NormalizedName = NameNormalizer.Normalize(input.Name);
+        stage.Track = input.Track.Trim();
+        stage.Date = input.Date;
+        stage.DurationMinutes = input.DurationMinutes;
     }
 }

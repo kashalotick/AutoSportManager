@@ -4,8 +4,10 @@ namespace AutoSportManager.Web.Domain;
 
 public static class StageResultsSorter
 {
-    public static IReadOnlyList<RaceResult> Sort(IEnumerable<RaceResult> results)
-    {
-        return results.OrderBy(r => r.Position).ThenBy(r => r.Status).ToList();
-    }
+    public static IReadOnlyList<RaceResult> Sort(IEnumerable<RaceResult> results) =>
+        results
+            .OrderBy(r => r.Status) 
+            .ThenBy(r => r.Position)
+            .ThenBy(r => r.Driver?.LastName)
+            .ToList();
 }

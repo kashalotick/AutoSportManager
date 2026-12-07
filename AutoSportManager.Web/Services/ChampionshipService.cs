@@ -1,7 +1,6 @@
-using AutoSportManager.Web.Data;
 using AutoSportManager.Web.Data.Entities;
+using AutoSportManager.Web.Data.Repositories;
 using AutoSportManager.Web.Domain;
-using Microsoft.EntityFrameworkCore;
 
 namespace AutoSportManager.Web.Services;
 
@@ -15,22 +14,16 @@ public interface IChampionshipService
     Task<ServiceResult> CreateAsync(string name, string ownerId);
 }
 
-public class ChampionshipService(AppDbContext db) : IChampionshipService
+public class ChampionshipService(IChampionshipRepository championships) : IChampionshipService
 {
     public const int MinNameLength = 3;
     public const int MaxNameLength = 50;
 
-    public Task<List<Championship>> GetAllAsync() =>
-        db.Championships.OrderBy(c => c.Name).ToListAsync();
+    public Task<List<Championship>> GetAllAsync() => championships.GetAllAsync();
 
-    public Task<List<Championship>> GetOwnedAsync(string ownerId) =>
-        db.Championships.Where(c => c.OwnerId == ownerId).OrderBy(c => c.Name).ToListAsync();
+    public Task<List<Championship>> GetOwnedAsync(string ownerId) => championships.GetByOwnerAsync(ownerId);
 
-    public Task<Championship?> GetAsync(int id) =>
-        db.Championships
-            .Include(c => c.Stages.OrderBy(s => s.Date))
-            .Include(c => c.Teams.OrderBy(t => t.Name))
-            .FirstOrDefaultAsync(c => c.Id == id);
+    public Task<Championship?> GetAsync(int id) => championships.GetWithStagesAndTeamsAsync(id);
 
     public async Task<ServiceResult> CreateAsync(string name, string ownerId)
     {
@@ -39,11 +32,10 @@ public class ChampionshipService(AppDbContext db) : IChampionshipService
             return ServiceResult.Invalid("Name", $"Name must be {MinNameLength}–{MaxNameLength} characters.");
 
         var normalized = NameNormalizer.Normalize(name);
-        if (await db.Championships.AnyAsync(c => c.NormalizedName == normalized))
+        if (await championships.NameExistsAsync(normalized))
             return ServiceResult.Invalid("Name", "A championship with this name already exists.");
 
-        db.Championships.Add(new Championship { Name = name, NormalizedName = normalized, OwnerId = ownerId });
-        await db.SaveChangesAsync();
+        await championships.AddAsync(new Championship { Name = name, NormalizedName = normalized, OwnerId = ownerId });
         return ServiceResult.Ok();
     }
 }
