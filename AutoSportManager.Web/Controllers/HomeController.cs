@@ -1,5 +1,3 @@
-using System.Diagnostics;
-using AutoSportManager.Web.Models;
 using AutoSportManager.Web.Services;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,8 +9,4 @@ public class HomeController(IChampionshipService championships) : AppController
 
     [Route("/Status/{code:int}")]
     public IActionResult Status(int code) => View(code);
-
-    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-    public IActionResult Error() =>
-        View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
 }

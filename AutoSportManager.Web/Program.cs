@@ -17,8 +17,6 @@ public class Program
         builder.Services.AddDbContext<AppDbContext>(options =>
             options.UseSqlite(
                 builder.Configuration.GetConnectionString("Default"),
-                // Queries that load several collections (championship -> stages + teams,
-                // team -> drivers -> results) run as one SQL query per collection instead of one big JOIN.
                 sqlite => sqlite.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
 
         builder.Services
@@ -55,7 +53,7 @@ public class Program
 
         if (!app.Environment.IsDevelopment())
         {
-            app.UseExceptionHandler("/Home/Error");
+            app.UseExceptionHandler("/Status/500");
             app.UseHsts();
         }
 

@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AutoSportManager.Web.Data;
 
-/// <summary>Applies EF Core migrations and creates the roles.</summary>
 public static class DbInitializer
 {
     public static async Task InitializeAsync(IServiceProvider services, IConfiguration configuration)
@@ -22,7 +21,6 @@ public static class DbInitializer
                 await roleManager.CreateAsync(new IdentityRole(role));
         }
 
-        // Temporary: fills an empty database with demo data so the app can be tried by hand.
         if (configuration.GetValue<bool>("Database:SeedDemoData") && !await db.Users.AnyAsync())
             await DemoDataSeeder.SeedAsync(db, userManager);
     }
