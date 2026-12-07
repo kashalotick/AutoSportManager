@@ -1,8 +1,23 @@
-﻿@{
-    ViewData["Title"] = "Home Page";
+@model List<Championship>
+@{
+    ViewData["Title"] = "Championships";
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
-</div>
+<h1>Championships</h1>
+
+@if (Model.Count == 0)
+{
+    <p data-testid="no-championships">No championships yet.</p>
+}
+else
+{
+    <ul class="list-group" data-testid="championship-list">
+        @foreach (var championship in Model)
+        {
+            <li class="list-group-item">
+                <a asp-controller="Championships" asp-action="Details" asp-route-id="@championship.Id"
+                   data-testid="championship-link">@championship.Name</a>
+            </li>
+        }
+    </ul>
+}

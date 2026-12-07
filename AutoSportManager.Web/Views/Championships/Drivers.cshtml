@@ -1,0 +1,56 @@
+@model DriversPage
+@{
+    var championship = Model.Championship;
+    ViewData["Title"] = "Drivers – " + championship.Name;
+}
+
+<h1>@championship.Name</h1>
+<partial name="_Nav" model="championship" />
+
+<h2 class="h4">Drivers</h2>
+
+<form asp-action="Drivers" asp-route-id="@championship.Id" method="get" class="row g-2 mb-3" data-testid="search-form">
+    <div class="col-sm-5">
+        <label for="q" class="form-label">Name</label>
+        <input id="q" name="q" value="@Model.Query" class="form-control" placeholder="Part of first or last name" data-testid="search-query" />
+    </div>
+    <div class="col-sm-4">
+        <label for="teamId" class="form-label">Team</label>
+        <select id="teamId" name="teamId" class="form-select" data-testid="search-team">
+            <option value="">All teams</option>
+            @foreach (var team in championship.Teams)
+            {
+                <option value="@team.Id" selected="@(team.Id == Model.TeamId)">@team.Name</option>
+            }
+        </select>
+    </div>
+    <div class="col-sm-3 d-flex align-items-end">
+        <button type="submit" class="btn btn-primary" data-testid="search-submit">Search</button>
+    </div>
+</form>
+
+@if (Model.Drivers.Count == 0)
+{
+    <p data-testid="nothing-found">Nothing found</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm" data-testid="drivers">
+            <thead>
+                <tr><th>No.</th><th>Driver</th><th>Country</th><th>Team</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var driver in Model.Drivers)
+                {
+                    <tr data-testid="driver-row">
+                        <td data-testid="driver-number">@driver.RaceNumber</td>
+                        <td data-testid="driver-name">@driver.FullName</td>
+                        <td>@driver.Country</td>
+                        <td data-testid="driver-team">@driver.Team?.Name</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

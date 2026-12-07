@@ -3,6 +3,7 @@ using AutoSportManager.Web.Data.Entities;
 using AutoSportManager.Web.Data.Repositories;
 using AutoSportManager.Web.Services;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace AutoSportManager.Web;
@@ -14,7 +15,11 @@ public class Program
         var builder = WebApplication.CreateBuilder(args);
 
         builder.Services.AddDbContext<AppDbContext>(options =>
-            options.UseSqlite(builder.Configuration.GetConnectionString("Default")));
+            options.UseSqlite(
+                builder.Configuration.GetConnectionString("Default"),
+                // Queries that load several collections (championship -> stages + teams,
+                // team -> drivers -> results) run as one SQL query per collection instead of one big JOIN.
+                sqlite => sqlite.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery)));
 
         builder.Services
             .AddIdentity<AppUser, IdentityRole>(IdentitySetup.Configure)
@@ -41,7 +46,8 @@ public class Program
         builder.Services.AddScoped<IResultService, ResultService>();
         builder.Services.AddScoped<IStandingsService, StandingsService>();
 
-        builder.Services.AddControllersWithViews();
+        builder.Services.AddControllersWithViews(options =>
+            options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
 
         var app = builder.Build();
 
@@ -53,7 +59,8 @@ public class Program
             app.UseHsts();
         }
 
-        app.UseHttpsRedirection();
+        app.UseStatusCodePagesWithReExecute("/Status/{0}");
+
         app.UseRouting();
 
         app.UseAuthentication();

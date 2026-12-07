@@ -1,0 +1,14 @@
+@model int
+@{
+    var (title, text) = Model switch
+    {
+        403 => ("Access denied", "You do not have permission to do this."),
+        404 => ("Not found", "The page or record does not exist."),
+        _ => ("Error", "Something went wrong."),
+    };
+    ViewData["Title"] = title;
+}
+
+<h1 data-testid="status-title">@Model — @title</h1>
+<p data-testid="status-text">@text</p>
+<a asp-controller="Home" asp-action="Index">Back to championships</a>

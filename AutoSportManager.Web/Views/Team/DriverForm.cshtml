@@ -1,0 +1,35 @@
+@model DriverForm
+@{
+    var driverId = ViewData["DriverId"] as int?;
+    var isEdit = driverId.HasValue;
+    ViewData["Title"] = isEdit ? "Edit driver" : "Add driver";
+}
+
+<h1>@ViewData["Title"]</h1>
+
+<form asp-action="@(isEdit ? "EditDriver" : "AddDriver")" asp-route-id="@driverId" method="post" class="col-md-6" data-testid="driver-form">
+    <div asp-validation-summary="ModelOnly" data-testid="form-errors"></div>
+    <div class="mb-3">
+        <label asp-for="FirstName" class="form-label"></label>
+        <input asp-for="FirstName" class="form-control" data-testid="first-name" />
+        <span asp-validation-for="FirstName" data-testid="error-FirstName"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="LastName" class="form-label"></label>
+        <input asp-for="LastName" class="form-control" data-testid="last-name" />
+        <span asp-validation-for="LastName" data-testid="error-LastName"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Country" class="form-label"></label>
+        <input asp-for="Country" class="form-control" data-testid="country" />
+        <span asp-validation-for="Country" data-testid="error-Country"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="RaceNumber" class="form-label"></label>
+        <input asp-for="RaceNumber" type="number" class="form-control" data-testid="race-number" />
+        <div class="form-text">1–999, unique in the championship.</div>
+        <span asp-validation-for="RaceNumber" data-testid="error-RaceNumber"></span>
+    </div>
+    <button type="submit" class="btn btn-primary" data-testid="submit">Save</button>
+    <a asp-action="Index" class="btn btn-link">Cancel</a>
+</form>

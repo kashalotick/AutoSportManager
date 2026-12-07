@@ -1,0 +1,22 @@
+@model AdminRegistrationForm
+@{
+    ViewData["Title"] = "Register administrator";
+}
+
+<h1>Register administrator</h1>
+
+<form asp-action="RegisterAdmin" method="post" class="col-md-6" data-testid="register-admin-form">
+    <div class="mb-3">
+        <label asp-for="Login" class="form-label"></label>
+        <input asp-for="Login" class="form-control" autocomplete="username" data-testid="login" />
+        <div class="form-text">3–30 characters: Latin letters, digits, "_", "-", ".".</div>
+        <span asp-validation-for="Login" data-testid="error-Login"></span>
+    </div>
+    <div class="mb-3">
+        <label asp-for="Password" class="form-label"></label>
+        <input asp-for="Password" class="form-control" autocomplete="new-password" data-testid="password" />
+        <div class="form-text">At least 8 characters.</div>
+        <span asp-validation-for="Password" data-testid="error-Password"></span>
+    </div>
+    <button type="submit" class="btn btn-primary" data-testid="submit">Register</button>
+</form>

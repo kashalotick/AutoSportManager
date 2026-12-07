@@ -1,0 +1,49 @@
+@model TeamProfilePage
+@{
+    ViewData["Title"] = Model.Team.Name;
+}
+
+<h1 data-testid="team-name">@Model.Team.Name</h1>
+<p>
+    Country: @Model.Team.Country ·
+    Championship:
+    <a asp-controller="Championships" asp-action="Details" asp-route-id="@Model.Team.ChampionshipId"
+       data-testid="team-championship">@Model.Team.Championship?.Name</a>
+</p>
+
+<h2 class="h4">Drivers</h2>
+<p>
+    <a class="btn btn-primary" asp-action="AddDriver" data-testid="add-driver">Add driver</a>
+</p>
+
+@if (Model.Drivers.Count == 0)
+{
+    <p data-testid="no-drivers">The team has no drivers yet.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm align-middle" data-testid="team-drivers">
+            <thead>
+                <tr><th>No.</th><th>Driver</th><th>Country</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var driver in Model.Drivers)
+                {
+                    <tr data-testid="driver-row" data-driver-id="@driver.Id">
+                        <td data-testid="driver-number">@driver.RaceNumber</td>
+                        <td data-testid="driver-name">@driver.FullName</td>
+                        <td>@driver.Country</td>
+                        <td class="text-nowrap">
+                            <a class="btn btn-sm btn-outline-secondary" asp-action="EditDriver" asp-route-id="@driver.Id"
+                               data-testid="edit-driver">Edit</a>
+                            <form asp-action="DeleteDriver" asp-route-id="@driver.Id" method="post" class="d-inline">
+                                <button type="submit" class="btn btn-sm btn-outline-danger" data-testid="delete-driver">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

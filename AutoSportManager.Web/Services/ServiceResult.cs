@@ -16,7 +16,9 @@ public class ServiceResult
 
     public bool Succeeded => Status == ServiceStatus.Ok;
 
-    public static ServiceResult Ok() => new() { Status = ServiceStatus.Ok };
+    public int? CreatedId { get; private init; }
+
+    public static ServiceResult Ok(int? createdId = null) => new() { Status = ServiceStatus.Ok, CreatedId = createdId };
     public static ServiceResult NotFound() => new() { Status = ServiceStatus.NotFound };
     public static ServiceResult Forbidden() => new() { Status = ServiceStatus.Forbidden };
 

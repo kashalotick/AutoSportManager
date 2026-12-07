@@ -1,0 +1,13 @@
+@model Championship
+@* Links between the pages of one championship (NFR-4: every page is 2 clicks from home). *@
+<ul class="nav nav-pills mb-3" data-testid="championship-nav">
+    <li class="nav-item">
+        <a class="nav-link" asp-controller="Championships" asp-action="Details" asp-route-id="@Model.Id" data-testid="nav-calendar">Calendar &amp; teams</a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link" asp-controller="Championships" asp-action="Drivers" asp-route-id="@Model.Id" data-testid="nav-drivers">Drivers</a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link" asp-controller="Championships" asp-action="Standings" asp-route-id="@Model.Id" data-testid="nav-standings">Standings</a>
+    </li>
+</ul>

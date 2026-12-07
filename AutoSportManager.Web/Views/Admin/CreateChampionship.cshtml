@@ -1,0 +1,17 @@
+@model ChampionshipForm
+@{
+    ViewData["Title"] = "Create championship";
+}
+
+<h1>Create championship</h1>
+
+<form asp-action="CreateChampionship" method="post" class="col-md-6" data-testid="championship-form">
+    <div class="mb-3">
+        <label asp-for="Name" class="form-label"></label>
+        <input asp-for="Name" class="form-control" data-testid="name" />
+        <div class="form-text">3–50 characters.</div>
+        <span asp-validation-for="Name" data-testid="error-Name"></span>
+    </div>
+    <button type="submit" class="btn btn-primary" data-testid="submit">Create</button>
+    <a asp-action="Index" class="btn btn-link">Cancel</a>
+</form>

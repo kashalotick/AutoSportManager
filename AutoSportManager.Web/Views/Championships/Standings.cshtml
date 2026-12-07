@@ -1,0 +1,14 @@
+@model StandingsPage
+@{
+    var championship = Model.Championship;
+    ViewData["Title"] = "Standings – " + championship.Name;
+}
+
+<h1>@championship.Name</h1>
+<partial name="_Nav" model="championship" />
+
+<h2 class="h4">Drivers</h2>
+<partial name="_StandingsTable" model="@(("driver-standings", Model.Drivers))" />
+
+<h2 class="h4 mt-4">Teams</h2>
+<partial name="_StandingsTable" model="@(("team-standings", Model.Teams))" />

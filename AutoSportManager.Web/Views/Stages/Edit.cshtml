@@ -1,0 +1,13 @@
+@model StageForm
+@{
+    ViewData["Title"] = "Edit stage";
+}
+
+<h1>Edit stage</h1>
+<p class="text-muted">@Model.ChampionshipName</p>
+
+<form asp-action="Edit" method="post" class="col-md-6" data-testid="stage-form">
+    <partial name="_StageFields" model="Model" />
+    <button type="submit" class="btn btn-primary" data-testid="submit">Save</button>
+    <a asp-controller="Championships" asp-action="Details" asp-route-id="@Model.ChampionshipId" class="btn btn-link">Cancel</a>
+</form>

@@ -35,7 +35,8 @@ public class ChampionshipService(IChampionshipRepository championships) : IChamp
         if (await championships.NameExistsAsync(normalized))
             return ServiceResult.Invalid("Name", "A championship with this name already exists.");
 
-        await championships.AddAsync(new Championship { Name = name, NormalizedName = normalized, OwnerId = ownerId });
-        return ServiceResult.Ok();
+        var championship = new Championship { Name = name, NormalizedName = normalized, OwnerId = ownerId };
+        await championships.AddAsync(championship);
+        return ServiceResult.Ok(championship.Id);
     }
 }

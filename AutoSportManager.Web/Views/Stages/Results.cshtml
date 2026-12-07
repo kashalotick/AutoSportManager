@@ -1,0 +1,65 @@
+@model ResultsForm
+@{
+    ViewData["Title"] = "Results – " + Model.StageName;
+    string[] statuses = ["Finished", "DNF", "DQ"];
+}
+
+<h1>Results: @Model.StageName</h1>
+<p class="text-muted">
+    For each driver choose the status. "Finished" needs a position (1, 2, 3… without gaps),
+    "DQ" needs a reason. "Did not take part" — the driver has no result in this stage.
+</p>
+
+<form asp-action="Results" asp-route-id="@Model.StageId" method="post" class="results-form" data-testid="results-form">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" data-testid="form-errors"></div>
+    <input type="hidden" asp-for="StageId" />
+    <input type="hidden" asp-for="StageName" />
+
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead>
+                <tr><th>No.</th><th>Driver</th><th>Status</th><th>Position</th><th>DQ reason</th></tr>
+            </thead>
+            <tbody>
+                @for (var i = 0; i < Model.Rows.Count; i++)
+                {
+                    var row = Model.Rows[i];
+                    <tr data-testid="result-row" data-driver-id="@row.DriverId">
+                        <td>
+                            @row.RaceNumber
+                            <input type="hidden" asp-for="Rows[i].DriverId" />
+                            <input type="hidden" asp-for="Rows[i].DriverName" />
+                            <input type="hidden" asp-for="Rows[i].RaceNumber" />
+                        </td>
+                        <td data-testid="driver-name">@row.DriverName</td>
+                        <td>
+                            <label class="visually-hidden" asp-for="Rows[i].Status">Status of @row.DriverName</label>
+                            <select asp-for="Rows[i].Status" class="form-select form-select-sm js-status" data-testid="status">
+                                <option value="">Did not take part</option>
+                                @foreach (var status in statuses)
+                                {
+                                    <option value="@status">@status</option>
+                                }
+                            </select>
+                        </td>
+                        <td>
+                            <label class="visually-hidden" asp-for="Rows[i].Position">Position of @row.DriverName</label>
+                            <input asp-for="Rows[i].Position" type="number" min="1" class="form-control form-control-sm js-position" data-testid="position" />
+                        </td>
+                        <td>
+                            <label class="visually-hidden" asp-for="Rows[i].DqReason">DQ reason of @row.DriverName</label>
+                            <input asp-for="Rows[i].DqReason" maxlength="200" class="form-control form-control-sm js-reason" data-testid="dq-reason" />
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <button type="submit" class="btn btn-primary" data-testid="submit">Save</button>
+    <a asp-action="Details" asp-route-id="@Model.StageId" class="btn btn-link">Cancel</a>
+</form>
+
+@section Scripts {
+    <script src="~/js/results-form.js" asp-append-version="true"></script>
+}

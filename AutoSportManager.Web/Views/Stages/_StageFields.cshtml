@@ -1,0 +1,25 @@
+@model StageForm
+<div asp-validation-summary="ModelOnly" data-testid="form-errors"></div>
+<input type="hidden" asp-for="ChampionshipId" />
+<input type="hidden" asp-for="ChampionshipName" />
+<div class="mb-3">
+    <label asp-for="Name" class="form-label"></label>
+    <input asp-for="Name" class="form-control" data-testid="name" />
+    <span asp-validation-for="Name" data-testid="error-Name"></span>
+</div>
+<div class="mb-3">
+    <label asp-for="Track" class="form-label"></label>
+    <input asp-for="Track" class="form-control" data-testid="track" />
+    <span asp-validation-for="Track" data-testid="error-Track"></span>
+</div>
+<div class="mb-3">
+    <label asp-for="Date" class="form-label"></label>
+    <input asp-for="Date" class="form-control" placeholder="dd.mm.yyyy" data-testid="date" />
+    <span asp-validation-for="Date" data-testid="error-Date"></span>
+</div>
+<div class="mb-3">
+    <label asp-for="DurationMinutes" class="form-label"></label>
+    <input asp-for="DurationMinutes" type="number" class="form-control" data-testid="duration" />
+    <div class="form-text">10–1440 minutes.</div>
+    <span asp-validation-for="DurationMinutes" data-testid="error-DurationMinutes"></span>
+</div>

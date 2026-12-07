@@ -1,0 +1,27 @@
+@model (string TestId, IReadOnlyList<StandingRow> Rows)
+
+@if (Model.Rows.Count == 0)
+{
+    <p data-testid="@(Model.TestId)-empty">No participants yet.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm" data-testid="@Model.TestId">
+            <thead>
+                <tr><th>Place</th><th>Name</th><th>Points</th><th>Wins</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var row in Model.Rows)
+                {
+                    <tr data-testid="standing-row">
+                        <td data-testid="place">@row.Place</td>
+                        <td data-testid="name">@row.Name</td>
+                        <td data-testid="points">@row.Points</td>
+                        <td data-testid="wins">@row.Wins</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

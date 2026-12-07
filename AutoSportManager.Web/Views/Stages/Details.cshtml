@@ -1,0 +1,51 @@
+@model StagePage
+@{
+    var stage = Model.Stage;
+    ViewData["Title"] = stage.Name;
+}
+
+<h1 data-testid="stage-name">@stage.Name</h1>
+<p>
+    <a asp-controller="Championships" asp-action="Details" asp-route-id="@stage.ChampionshipId"
+       data-testid="stage-championship">@stage.Championship?.Name</a> ·
+    Track: <span data-testid="stage-track">@stage.Track</span> ·
+    Date: <span data-testid="stage-date">@stage.Date.ToString("dd.MM.yyyy")</span> ·
+    Duration: @stage.DurationMinutes min
+</p>
+
+@if (Model.IsOwner)
+{
+    <p>
+        <a class="btn btn-primary" asp-action="Results" asp-route-id="@stage.Id" data-testid="enter-results">Enter results</a>
+    </p>
+}
+
+<h2 class="h4">Results</h2>
+@if (Model.Results.Count == 0)
+{
+    <p data-testid="no-results">No results yet.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm" data-testid="results">
+            <thead>
+                <tr><th>Pos.</th><th>No.</th><th>Driver</th><th>Team</th><th>Status</th><th>Points</th><th>DQ reason</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var result in Model.Results)
+                {
+                    <tr data-testid="result-row">
+                        <td data-testid="position">@result.Position</td>
+                        <td>@result.Driver?.RaceNumber</td>
+                        <td data-testid="driver-name">@result.Driver?.FullName</td>
+                        <td>@result.Driver?.Team?.Name</td>
+                        <td data-testid="status">@result.Status</td>
+                        <td data-testid="points">@result.Points</td>
+                        <td data-testid="dq-reason">@result.DqReason</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

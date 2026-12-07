@@ -1,24 +1,18 @@
 using System.Diagnostics;
-using Microsoft.AspNetCore.Mvc;
 using AutoSportManager.Web.Models;
+using AutoSportManager.Web.Services;
+using Microsoft.AspNetCore.Mvc;
 
 namespace AutoSportManager.Web.Controllers;
 
-public class HomeController : Controller
+public class HomeController(IChampionshipService championships) : AppController
 {
-    public IActionResult Index()
-    {
-        return View();
-    }
+    public async Task<IActionResult> Index() => View(await championships.GetAllAsync());
 
-    public IActionResult Privacy()
-    {
-        return View();
-    }
+    [Route("/Status/{code:int}")]
+    public IActionResult Status(int code) => View(code);
 
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-    public IActionResult Error()
-    {
-        return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
-    }
+    public IActionResult Error() =>
+        View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
 }
