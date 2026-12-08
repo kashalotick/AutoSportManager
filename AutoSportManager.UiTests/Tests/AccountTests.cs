@@ -32,11 +32,11 @@ public class AccountTests : UiTestBase
     }
 
     [Theory]
-    [InlineData("Login", "ab")]                              // a) too short
-    [InlineData("Login", "abcdefghijabcdefghijabcdefghija")] // b) 31 characters
-    [InlineData("Password", "Passw0r")]                      // c) 7 characters
-    [InlineData("Login", "TEAM_A")]                          // d) taken, case-insensitive
-    [InlineData("TeamName", "team a")]                       // e) taken in Championship A
+    [InlineData("Login", "ab")]                              // too short
+    [InlineData("Login", "abcdefghijabcdefghijabcdefghija")] // 31 characters
+    [InlineData("Password", "Passw0r")]                      // 7 characters
+    [InlineData("Login", "TEAM_A")]                          // taken, case-insensitive
+    [InlineData("TeamName", "team a")]                       // taken in Championship A
     public void TC02_RegisterTeam_InvalidField_ShowsErrorNearField(string field, string value)
     {
         var data = new Dictionary<string, string>

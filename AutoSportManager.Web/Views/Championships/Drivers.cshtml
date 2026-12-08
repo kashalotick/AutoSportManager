@@ -43,7 +43,7 @@ else
             <tbody>
                 @foreach (var driver in Model.Drivers)
                 {
-                    <tr data-testid="driver-row">
+                    <tr data-testid="driver-row" data-driver-id="@driver.Id">
                         <td data-testid="driver-number">@driver.RaceNumber</td>
                         <td data-testid="driver-name">@driver.FullName</td>
                         <td>@driver.Country</td>

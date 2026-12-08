@@ -13,4 +13,14 @@ public static class TestData
     public const string ChampionshipB = "Championship B";
     public const string StageA = "Stage A";
     public const string StageB = "Stage B";
+
+    public const string TeamAName = "Team A";
+    public const string TeamBName = "Team B";
+
+    public const string DriverA = "Name A Surname A";
+    public const string DriverB = "Name B Surname B";
+    public const string DriverC = "Name C Surname C";
+    public const string DriverD = "Name D Surname D";
+    public const string DriverE = "Name E Surname E";
+    public const string DriverF = "Name F Surname F";
 }

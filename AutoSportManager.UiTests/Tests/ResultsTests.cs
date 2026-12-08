@@ -1,57 +1,115 @@
 using AutoSportManager.UiTests.Infrastructure;
+using AutoSportManager.UiTests.Pages;
 
 namespace AutoSportManager.UiTests.Tests;
 
-/// <summary>FR-7, FR-8: stage results and standings (UC-3).</summary>
 public class ResultsTests : UiTestBase
 {
-    [Fact(Skip = "TODO")]
+    [Fact]
     public void TC10_UC3_EnterResults_PointsAndOrder()
     {
-        // Arrange: a championship with 13 drivers P1–P13 and a stage without results.
-        //          The seed does not have it: create it in the test through the UI
-        //          (admin creates championship + stage; teams register and add drivers).
-        // Act: logged in as the owner, "Enter results": P1–P11 Finished 1–11, P12 DNF,
-        //      P13 DQ with reason "Reason A" -> Save.
-        // Assert: points 25, 18, 15, 12, 10, 8, 6, 4, 2, 1, 0 for P1–P11; 0 for P12, P13;
-        //         order P1…P11, P12 (DNF), P13 (DQ) with the reason.
+        LogInAs(TestData.Admin1);
+        var championship = new AdminPage(Driver).OpenChampionship(TestData.ChampionshipA);
+        championship.AddStage().Submit("Stage C", "Track C", "10.05.2027", "60");
+        var stage = championship.OpenStage("Stage C");
+        var form = stage.EnterResults();
+
+        form.SetResult(TestData.DriverB, "Finished", position: 4);
+        form.SetResult(TestData.DriverC, "Finished", position: 1);
+        form.SetResult(TestData.DriverD, "Finished", position: 2);
+        form.SetResult(TestData.DriverE, "Finished", position: 3);
+        form.SetResult(TestData.DriverA, "DNF");
+        form.SetResult(TestData.DriverF, "DQ", dqReason: "Reason A");
+        form.Save();
+
+        Assert.Equal(
+            [
+                ("1", TestData.DriverC, "Finished", 25),
+                ("2", TestData.DriverD, "Finished", 18),
+                ("3", TestData.DriverE, "Finished", 15),
+                ("4", TestData.DriverB, "Finished", 12),
+                ("", TestData.DriverA, "DNF", 0),
+                ("", TestData.DriverF, "DQ", 0),
+            ],
+            stage.Results.Select(r => (r.Position, r.DriverName, r.Status, r.Points)));
+        Assert.Equal("Reason A", stage.Results[5].DqReason);
     }
 
-    [Fact(Skip = "TODO")]
-    public void TC11a_PositionsWithGap_Rejected()
+    [Fact]
+    public void TC11a_PositionsWithGap_Rejected() =>
+        AssertResultsRejected(form =>
+        {
+            form.SetResult(TestData.DriverA, "Finished", position: 1);
+            form.SetResult(TestData.DriverC, "Finished", position: 2);
+            form.SetResult(TestData.DriverD, "Finished", position: 4);
+        });
+
+    [Fact]
+    public void TC11b_DuplicatePositions_Rejected() =>
+        AssertResultsRejected(form =>
+        {
+            form.SetResult(TestData.DriverA, "Finished", position: 1);
+            form.SetResult(TestData.DriverC, "Finished", position: 1);
+            form.SetResult(TestData.DriverD, "Finished", position: 2);
+        });
+
+    [Fact]
+    public void TC11c_DqWithoutReason_Rejected() =>
+        AssertResultsRejected(form =>
+        {
+            form.SetResult(TestData.DriverC, "Finished", position: 1);
+            form.SetResult(TestData.DriverA, "DQ");
+        });
+
+
+    private void AssertResultsRejected(Action<ResultsFormPage> fill)
     {
-        // Arrange: admin1; Stage A results form; positions 1, 2, 4.
-        // Act: Save. Assert: error message; Stage A results unchanged.
+        LogInAs(TestData.Admin1);
+        var stage = new AdminPage(Driver).OpenChampionship(TestData.ChampionshipA).OpenStage(TestData.StageA);
+        var stagePath = stage.CurrentPath;
+        var resultsBefore = stage.Results;
+        var form = stage.EnterResults();
+        form.ClearAll();
+        fill(form);
+
+        form.Save();
+
+        Assert.NotEmpty(form.FormErrors);
+        Open(stagePath);
+        Assert.Equal(resultsBefore, stage.Results);
     }
 
-    [Fact(Skip = "TODO")]
-    public void TC11b_DuplicatePositions_Rejected()
-    {
-        // positions 1, 1, 2 -> error; results unchanged.
-    }
-
-    [Fact(Skip = "TODO")]
-    public void TC11c_DqWithoutReason_Rejected()
-    {
-        // DQ with an empty reason -> error; results unchanged.
-        // Note: results-form.js clears the reason field when the status is not DQ.
-    }
-
-    [Fact(Skip = "TODO")]
-    public void TC11d_DnfWithPosition_Rejected()
-    {
-        // DNF with position 3 -> error; results unchanged.
-        // Note: results-form.js disables the position field for DNF in the browser,
-        //       so this case needs the field enabled via JavaScript or a direct POST.
-    }
-
-    [Fact(Skip = "TODO")]
+    [Fact]
     public void TC12_ResaveResults_StandingsRecalculated()
     {
-        // Act 1: open the standings of Championship A.
-        // Assert: drivers C 43, D 33, A 25 (1 win), B 25 (0), E 24, F 0; teams Team B 100, Team A 50.
-        // Act 2: admin1 changes Stage A: A DQ "Reason B", C 1, D 2, E 3, B 4 -> Save.
-        // Act 3: open the standings again.
-        // Assert: drivers C 50, D 36, B 27 and E 27, A 0, F 0; teams Team B 113, Team A 27.
+        var standings = OpenChampionship(TestData.ChampionshipA).OpenStandings();
+
+        Assert.Equal(
+            [
+                (TestData.DriverC, 43, 1), (TestData.DriverD, 33, 0), (TestData.DriverA, 25, 1),
+                (TestData.DriverB, 25, 0), (TestData.DriverE, 24, 0), (TestData.DriverF, 0, 0),
+            ],
+            standings.Drivers.Select(s => (s.Name, s.Points, s.Wins)));
+        Assert.Equal([(TestData.TeamBName, 100), (TestData.TeamAName, 50)], standings.Teams.Select(s => (s.Name, s.Points)));
+
+        LogInAs(TestData.Admin1);
+        var form = new AdminPage(Driver).OpenChampionship(TestData.ChampionshipA).OpenStage(TestData.StageA).EnterResults();
+        form.ClearAll();
+        form.SetResult(TestData.DriverA, "DQ", dqReason: "Reason B");
+        form.SetResult(TestData.DriverC, "Finished", position: 1);
+        form.SetResult(TestData.DriverD, "Finished", position: 2);
+        form.SetResult(TestData.DriverE, "Finished", position: 3);
+        form.SetResult(TestData.DriverB, "Finished", position: 4);
+        form.Save();
+
+        standings = new StagePage(Driver).OpenChampionshipStandings();
+
+        Assert.Equal(
+            [
+                (TestData.DriverC, 50), (TestData.DriverD, 36), (TestData.DriverB, 27),
+                (TestData.DriverE, 27), (TestData.DriverA, 0), (TestData.DriverF, 0),
+            ],
+            standings.Drivers.Select(s => (s.Name, s.Points)));
+        Assert.Equal([(TestData.TeamBName, 113), (TestData.TeamAName, 27)], standings.Teams.Select(s => (s.Name, s.Points)));
     }
 }

@@ -1,33 +1,55 @@
 using AutoSportManager.UiTests.Infrastructure;
+using AutoSportManager.UiTests.Pages;
 
 namespace AutoSportManager.UiTests.Tests;
 
-/// <summary>FR-4, FR-6: championships and stages (UC-1).</summary>
 public class ChampionshipTests : UiTestBase
 {
-    [Fact(Skip = "TODO")]
+    [Fact]
     public void TC05_UC1_CreateChampionshipAndStages_CalendarSortedByDate()
     {
-        // Arrange: logged in as admin1, admin panel.
-        // Act: "Create championship" -> "Championship C" -> Create;
-        //      "Add stage": Stage 2, Track 2, 20.02.2027, 90 -> Create;
-        //      "Add stage": Stage 1, Track 1, 10.01.2027, 60 -> Create.
-        // Assert: "Championship C" is in the admin panel;
-        //         the calendar lists "Stage 1", then "Stage 2".
+        LogInAs(TestData.Admin1);
+        var adminPanel = new AdminPage(Driver);
+
+        var championship = adminPanel.CreateChampionship("Championship C");
+        championship.AddStage().Submit("Stage 2", "Track 2", "20.02.2027", "90");
+        championship.AddStage().Submit("Stage 1", "Track 1", "10.01.2027", "60");
+
+        Assert.Equal("Championship C", championship.Name);
+        Assert.Equal(["Stage 1", "Stage 2"], championship.StageNames);
+
+        Open(AdminPage.Path);
+        Assert.Contains("Championship C", adminPanel.ChampionshipNames);
     }
 
-    [Theory(Skip = "TODO")]
-    [InlineData("DurationMinutes", "9")]   // a)
-    [InlineData("DurationMinutes", "1441")]// b)
-    [InlineData("Date", "31.02.2027")]     // c) no such date
-    [InlineData("Name", "stage a")]        // d) taken, case-insensitive
-    [InlineData("Date", "15.03.2027")]     // e) the date of Stage A
+    [Theory]
+    [InlineData("DurationMinutes", "9")]    // below 10
+    [InlineData("DurationMinutes", "1441")] // above 1440
+    [InlineData("Date", "31.02.2027")]      // no such date
+    [InlineData("Name", "stage a")]         // taken, case-insensitive
+    [InlineData("Date", "15.03.2027")]      // the date of Stage A
     public void TC06_AddStage_InvalidField_StageNotCreated(string field, string value)
     {
-        // Arrange: logged in as admin1; open "Add stage" for Championship A;
-        //          valid data with one field replaced by `value`.
-        // Act: Create.
-        // Assert: still on the form; error-{field} has a message;
-        //         the Championship A calendar still has only Stage A and Stage B.
+        var data = new Dictionary<string, string>
+        {
+            ["Name"] = "Stage C",
+            ["Track"] = "Track C",
+            ["Date"] = "01.05.2027",
+            ["DurationMinutes"] = "90",
+        };
+        data[field] = value;
+
+        LogInAs(TestData.Admin1);
+        var championship = new AdminPage(Driver).OpenChampionship(TestData.ChampionshipA);
+        var championshipPath = championship.CurrentPath;
+        var form = championship.AddStage();
+
+        form.Submit(data["Name"], data["Track"], data["Date"], data["DurationMinutes"]);
+
+        Assert.Equal(StageFormPage.CreatePath, form.CurrentPath);
+        Assert.NotEmpty(form.FieldError(field));
+
+        Open(championshipPath);
+        Assert.Equal([TestData.StageA, TestData.StageB], championship.StageNames);
     }
 }

@@ -1,35 +1,57 @@
 using AutoSportManager.UiTests.Infrastructure;
+using AutoSportManager.UiTests.Pages;
 
 namespace AutoSportManager.UiTests.Tests;
 
-/// <summary>FR-5: drivers of a team (UC-2).</summary>
 public class DriverTests : UiTestBase
 {
-    [Fact(Skip = "TODO")]
+    private const string DriverG = "Name G Surname G";
+
+    [Fact]
     public void TC07_UC2_AddEditDeleteDriver()
     {
-        // Arrange: logged in as team_a, team profile.
-        // Act 1: "Add driver": Name G, Surname G, Country A, 77 -> Save. Assert: driver in the list with number 77.
-        // Act 2: edit the driver, number 999 -> Save.                   Assert: number 999.
-        // Act 3: delete the driver.                                      Assert: the driver is gone.
+        LogInAs(TestData.TeamA);
+        var team = new TeamPage(Driver);
+
+        team.AddDriver().Submit("Name G", "Surname G", "Country A", "77");
+        Assert.Contains(team.Drivers, d => d.Name == DriverG && d.RaceNumber == 77);
+
+        team.EditDriver(DriverG).SubmitRaceNumber("999");
+        Assert.Contains(team.Drivers, d => d.Name == DriverG && d.RaceNumber == 999);
+
+        team.DeleteDriver(DriverG);
+        Assert.DoesNotContain(team.Drivers, d => d.Name == DriverG);
     }
 
-    [Theory(Skip = "TODO")]
-    [InlineData("0")]    // a) out of range
-    [InlineData("1000")] // b) out of range
-    [InlineData("5")]    // c) taken by driver E (Team B)
+    [Theory]
+    [InlineData("0")]    // out of range
+    [InlineData("1000")] // out of range
+    [InlineData("5")]    // taken by driver E (Team B)
     public void TC08_AddDriver_InvalidRaceNumber_ShowsError(string raceNumber)
     {
-        // Arrange: logged in as team_a; "Add driver" with valid names and `raceNumber`.
-        // Act: Save.
-        // Assert: error-RaceNumber has a message; the team list is unchanged.
+        LogInAs(TestData.TeamA);
+        var team = new TeamPage(Driver);
+        var driversBefore = team.Drivers;
+        var form = team.AddDriver();
+
+        form.Submit("Name G", "Surname G", "Country A", raceNumber);
+
+        Assert.Equal(DriverFormPage.AddPath, form.CurrentPath);
+        Assert.NotEmpty(form.FieldError("RaceNumber"));
+
+        Open(TeamPage.Path);
+        Assert.Equal(driversBefore, team.Drivers);
     }
 
-    [Fact(Skip = "TODO")]
+    [Fact]
     public void TC08d_DeleteDriverWithResults_Refused()
     {
-        // Arrange: logged in as team_a.
-        // Act: delete driver A (has results).
-        // Assert: flash error; driver A is still in the list.
+        LogInAs(TestData.TeamA);
+        var team = new TeamPage(Driver);
+
+        team.DeleteDriver(TestData.DriverA);
+
+        Assert.NotNull(team.FlashError);
+        Assert.Contains(team.Drivers, d => d.Name == TestData.DriverA);
     }
 }

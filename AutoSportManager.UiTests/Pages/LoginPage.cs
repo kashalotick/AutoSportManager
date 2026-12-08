@@ -10,7 +10,6 @@ public class LoginPage(IWebDriver driver) : BasePage(driver)
     {
         Type("login", login);
         Type("password", password);
-        // wait for the next page: the admin panel / team profile, or this page again with an error
         ClickAndWaitForNewPage("submit");
     }
 

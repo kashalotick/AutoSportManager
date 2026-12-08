@@ -2,14 +2,38 @@ using OpenQA.Selenium;
 
 namespace AutoSportManager.UiTests.Pages;
 
-/// <summary>Championships/Details: name, calendar of stages, teams.</summary>
 public class ChampionshipPage(IWebDriver driver) : BasePage(driver)
 {
+
     public string Name => Text("championship-name");
 
-    /// <summary>
-    /// Names of all teams in the "Teams" list. Each team is a team-row with a team-link inside,
-    /// so we take every team-link on the page and read its text.
-    /// </summary>
     public List<string> TeamNames => FindAll("team-link").Select(link => link.Text).ToList();
+
+    public List<string> StageNames => FindAll("stage-link").Select(link => link.Text).ToList();
+
+    public bool HasOwnerButtons => Exists("add-stage") || Exists("edit-stage") || Exists("delete-stage");
+
+    public StageFormPage AddStage()
+    {
+        ClickAndWaitForNewPage("add-stage");
+        return new StageFormPage(Driver);
+    }
+
+    public StagePage OpenStage(string name)
+    {
+        ClickAndWaitForNewPage(FindByText("stage-link", name));
+        return new StagePage(Driver);
+    }
+
+    public DriversPage OpenDrivers()
+    {
+        ClickAndWaitForNewPage("nav-drivers");
+        return new DriversPage(Driver);
+    }
+
+    public StandingsPage OpenStandings()
+    {
+        ClickAndWaitForNewPage("nav-standings");
+        return new StandingsPage(Driver);
+    }
 }

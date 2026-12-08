@@ -33,25 +33,42 @@ public abstract class BasePage(IWebDriver driver)
 
     protected string Text(string testId) => Find(testId).Text;
     
-    protected void ClickAndWaitForNewPage(string testId)
+    protected void ClickAndWaitForNewPage(string testId) => ClickAndWaitForNewPage(Find(testId));
+
+    protected void ClickAndWaitForNewPage(IWebElement element)
     {
-        var element = Find(testId);
         element.Click();
-        new WebDriverWait(Driver, Timeout).Until(_page =>
+        var wait = new WebDriverWait(Driver, Timeout);
+        wait.Until(_page =>
         {
             try
             {
-                _ = element.Enabled; 
+                _ = element.Enabled;
                 return false; 
             }
             catch (StaleElementReferenceException)
             {
                 return true; 
             }
+            catch (UnknownErrorException e) when (e.Message.Contains("does not belong to the document"))
+            {
+                return true;  
+            }
         });
+        wait.Until(d => ((IJavaScriptExecutor)d).ExecuteScript("return document.readyState")?.ToString() == "complete");
     }
 
-     public string FieldError(string field) => Text($"error-{field}");
+
+    protected static IWebElement FindIn(IWebElement parent, string testId) => parent.FindElement(TestId(testId));
+
+    protected static string TextIn(IWebElement parent, string testId) => FindIn(parent, testId).Text;
+
+    protected IWebElement FindByText(string testId, string text) =>
+        FindAll(testId).FirstOrDefault(e => e.Text == text)
+        ?? throw new NoSuchElementException($"No [data-testid='{testId}'] with text '{text}'.");
+
+
+    public string FieldError(string field) => Text($"error-{field}");
 
     public string? CurrentUser => Exists("nav-user") ? Text("nav-user") : null;
 

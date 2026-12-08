@@ -40,4 +40,13 @@ public abstract class UiTestBase : IAsyncLifetime
 
     protected void LogInAs(string login, string password = TestData.Password) =>
         OpenLogin().LogIn(login, password);
+
+    protected ChampionshipPage OpenChampionship(string name)
+    {
+        Open("/");
+        var link = Driver.FindElements(BasePage.TestId("championship-link")).First(l => l.Text == name);
+        link.Click();
+        return new ChampionshipPage(Driver);
+    }
+    
 }
